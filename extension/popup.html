@@ -1,413 +1,49 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <title>HotSwap for Claude</title>
-  <link rel="stylesheet" href="popup.css" />
+  <script src="ui/early.js"></script>
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-400.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-500.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-600.woff2" crossorigin>
+  <link rel="stylesheet" href="ui/theme.css">
+  <link rel="stylesheet" href="popup/popup.css">
+  <link rel="modulepreload" href="ui/dom.js">
+  <link rel="modulepreload" href="ui/overlay.js">
+  <link rel="modulepreload" href="ui/rpc.js">
+  <link rel="modulepreload" href="ui/state.js">
+  <link rel="modulepreload" href="ui/actions.js">
+  <link rel="modulepreload" href="export/status.js">
+  <link rel="modulepreload" href="popup/accounts.js">
+  <link rel="modulepreload" href="ui/icons.js">
+  <link rel="modulepreload" href="core/settings.js">
+  <link rel="modulepreload" href="core/accounts.js">
+  <link rel="modulepreload" href="core/format.js">
+  <link rel="modulepreload" href="core/limits.js">
+  <link rel="modulepreload" href="ui/controls.js">
+  <link rel="modulepreload" href="ui/notices.js">
+  <link rel="modulepreload" href="ui/parts.js">
+  <script type="module" src="popup/main.js" blocking="render"></script>
 </head>
 <body>
-  <div class="app">
-    <header class="header">
-      <span class="header-dot" aria-hidden="true"></span>
-      <span class="header-title">HotSwap</span>
-      <div class="header-actions">
-        <button
-          id="theme-quick-toggle"
-          class="icon-btn header-theme-toggle"
-          type="button"
-          title="Cycle Theme (Midnight, Claude Light, Claude Dark)"
-          aria-label="Cycle Theme"
-        >◐</button>
-        <button
-          id="refresh-all-btn"
-          class="icon-btn header-refresh-all"
-          type="button"
-          title="Refresh usage for all accounts"
-          aria-label="Refresh usage for all accounts"
-        >↻</button>
-      </div>
-      <span id="version-tag" class="header-version"></span>
-    </header>
-
-    <div id="status" class="status hidden"></div>
-
-    <div class="tab-bar" role="tablist">
-      <button
-        id="tab-btn-accounts"
-        class="tab-btn active"
-        type="button"
-        data-tab="accounts"
-        role="tab"
-        aria-selected="true"
-      >
-        Accounts
-      </button>
-      <button
-        id="tab-btn-tools"
-        class="tab-btn"
-        type="button"
-        data-tab="tools"
-        role="tab"
-        aria-selected="false"
-      >
-        Tools
-      </button>
-      <button
-        id="tab-btn-settings"
-        class="tab-btn"
-        type="button"
-        data-tab="settings"
-        role="tab"
-        aria-selected="false"
-      >
-        Settings
-      </button>
-    </div>
-
-    <div id="tab-panel-accounts" class="tab-panel" data-tab="accounts" role="tabpanel">
-      <section id="current-account-section" class="panel panel-tight-bottom hidden">
-        <h2 class="eyebrow">Current account</h2>
-        <ul class="profile-list profile-list-current">
-          <li id="current-account-item" class="profile-item profile-item-current"></li>
-        </ul>
-      </section>
-
-      <section
-        id="first-account-onboarding"
-        class="panel panel-last first-account-onboarding hidden"
-        aria-labelledby="first-account-title"
-      >
-        <p class="eyebrow">Welcome to HotSwap</p>
-        <h2 id="first-account-title" class="first-account-title">Save your first account</h2>
-        <p class="hint">
-          HotSwap keeps a local snapshot of your Claude session, so you can switch accounts without signing out.
-        </p>
-
-        <div class="first-account-step">
-          <label for="first-account-label" class="first-account-label">Name this account</label>
-          <input
-            id="first-account-label"
-            class="first-account-input"
-            type="text"
-            placeholder="Work, Personal…"
-            maxlength="40"
-          />
-          <button id="first-account-save-btn" class="btn btn-primary" type="button">
-            Save current account
-          </button>
-        </div>
-
-        <div class="first-account-divider" aria-hidden="true">or</div>
-
-        <div class="first-account-step">
-          <p class="first-account-label">Not signed in to Claude?</p>
-          <button id="first-account-login-btn" class="btn btn-ghost" type="button">
-            Sign in to Claude
-          </button>
-          <p class="first-account-note">
-            This clears local Claude cookies only; it never logs out or revokes an account. After signing in, reopen HotSwap and save the account above.
-          </p>
-        </div>
-      </section>
-
-      <section id="search-section" class="panel panel-tight">
-        <div class="search-row">
-          <input
-            id="account-search"
-            type="text"
-            class="search-input"
-            placeholder="Search accounts…"
-          />
-          <button
-            id="add-account-toggle"
-            class="add-account-toggle"
-            type="button"
-            title="Add account"
-            aria-label="Add account"
-          >
-            <span class="add-account-plus" aria-hidden="true">+</span>
-            <svg class="add-account-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2"/>
-              <path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </button>
-        </div>
-
-        <div id="add-account-panel" class="add-account-panel hidden">
-          <input
-            id="new-label"
-            type="text"
-            placeholder="Account name — Work, Personal…"
-            maxlength="40"
-          />
-          <div class="btn-row">
-            <button id="add-btn" class="btn btn-primary">Add current account</button>
-            <button id="new-account-btn" class="btn btn-ghost">
-              Start new account
-            </button>
-          </div>
-        </div>
-
-        <div id="warning-box" class="warning-box hidden">
-          <strong>Don't</strong> use claude.ai's own "Log out" button to switch
-          accounts — that revokes the session for good. Use
-          <strong>Start new account</strong> above instead.
-        </div>
-      </section>
-
-      <section id="saved-accounts-section" class="panel">
-        <p id="saved-eyebrow" class="eyebrow hidden">Saved accounts</p>
-        <ul id="profile-list" class="profile-list"></ul>
-        <p id="no-matches" class="empty-state hidden">
-          No accounts match "<span id="no-matches-query"></span>".
-        </p>
-      </section>
-    </div>
-
-    <div id="tab-panel-tools" class="tab-panel hidden" data-tab="tools" role="tabpanel">
-      <section class="panel panel-last">
-        <h2 class="eyebrow">Export &amp; Summarize</h2>
-        <div class="panel-body">
-
-          <!-- ── Export Raw Chat ── -->
-          <div class="export-block">
-            <p class="export-block-title">📄 Export Chat</p>
-            <p class="hint">Downloads a full ZIP with the conversation transcript and, optionally, real attached files.</p>
-            <label class="checkbox-label" for="opt-include-attachments">
-              <input id="opt-include-attachments" type="checkbox" checked />
-              <span>Include original uploads and generated files</span>
-            </label>
-            <button id="export-raw-btn" class="btn btn-ghost" type="button">
-              📄 Export Chat
-            </button>
-            <button id="export-cancel-btn" class="btn btn-ghost hidden" type="button">Cancel export</button>
-            <button id="export-details-btn" class="btn btn-ghost hidden" type="button">Export details</button>
-          </div>
-
-          <!-- ── Summarize ── -->
-          <div class="export-block">
-            <p class="export-block-title">📋 Summarize Chat</p>
-            <p class="hint">Uses Gemini AI to read the conversation and copy a smart summary to your clipboard. No file download.</p>
-            <label class="checkbox-label" for="opt-include-summary-content">
-              <input id="opt-include-summary-content" type="checkbox" checked />
-              <span>Include file &amp; code content in summary</span>
-            </label>
-            <button id="summarize-btn" class="btn btn-primary" type="button">
-              📋 Summarize &amp; Copy
-            </button>
-            <div id="gemini-key-status" class="gemini-key-chip hidden"></div>
-          </div>
-
-          <!-- Summary Hub (shown after successful summarize) -->
-          <div id="summary-hub" class="summary-hub hidden">
-            <div class="summary-hub-header">
-              <span class="summary-hub-badge">📋 Summary Ready</span>
-              <span id="summary-hub-title" class="summary-hub-title"></span>
-            </div>
-            <p id="summary-hub-metrics" class="summary-hub-metrics"></p>
-            <div class="btn-row summary-hub-actions">
-              <button id="copy-summary-btn" class="btn btn-primary btn-sm" type="button">
-                📋 Copy Summary
-              </button>
-            </div>
-            <button id="toggle-preview-btn" class="preview-toggle-btn" type="button">
-              <span>Preview summary</span>
-              <span class="preview-arrow" aria-hidden="true">▾</span>
-            </button>
-            <div id="summary-preview-drawer" class="summary-preview-drawer hidden">
-              <pre id="summary-preview-content" class="summary-preview-content"></pre>
-            </div>
-          </div>
-
-        </div>
-      </section>
-    </div>
-
-    <div id="tab-panel-settings" class="tab-panel hidden" data-tab="settings" role="tabpanel">
-      <section class="panel">
-        <h2 class="eyebrow">Theme &amp; Appearance</h2>
-        <div class="panel-body">
-          <p class="hint">Choose your preferred visual palette.</p>
-          <div class="theme-selector-grid" role="radiogroup" aria-label="Theme Selection">
-            <button class="theme-card active" type="button" data-theme="midnight" role="radio" aria-checked="true">
-              <div class="theme-card-preview theme-preview-midnight">
-                <span class="theme-dot dot-canvas"></span>
-                <span class="theme-dot dot-surface"></span>
-                <span class="theme-dot dot-accent"></span>
-              </div>
-              <span class="theme-card-name">Midnight</span>
-              <span class="theme-card-tag">Default</span>
-            </button>
-
-            <button class="theme-card" type="button" data-theme="claude-light" role="radio" aria-checked="false">
-              <div class="theme-card-preview theme-preview-claude-light">
-                <span class="theme-dot dot-canvas"></span>
-                <span class="theme-dot dot-surface"></span>
-                <span class="theme-dot dot-accent"></span>
-              </div>
-              <span class="theme-card-name">Claude Light</span>
-              <span class="theme-card-tag">Native</span>
-            </button>
-
-            <button class="theme-card" type="button" data-theme="claude-dark" role="radio" aria-checked="false">
-              <div class="theme-card-preview theme-preview-claude-dark">
-                <span class="theme-dot dot-canvas"></span>
-                <span class="theme-dot dot-surface"></span>
-                <span class="theme-dot dot-accent"></span>
-              </div>
-              <span class="theme-card-name">Claude Dark</span>
-              <span class="theme-card-tag">Dark</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel">
-        <h2 class="eyebrow">Session keep-alive</h2>
-        <div class="panel-body">
-          <p class="hint">
-            Periodically refreshes saved sessions in the background so
-            cookies don't expire. Each refresh briefly swaps cookies
-            (invisible, no tab reload) and re-snapshots them.
-          </p>
-          <div class="auto-refresh-row">
-            <label class="toggle-label" for="auto-refresh-toggle">
-              <input id="auto-refresh-toggle" type="checkbox" checked />
-              <span>Auto-refresh every</span>
-            </label>
-            <select id="auto-refresh-interval" class="interval-select">
-              <option value="4">4h</option>
-              <option value="8">8h</option>
-              <option value="12" selected>12h</option>
-              <option value="24">24h</option>
-              <option value="48">48h</option>
-            </select>
-          </div>
-          <p id="last-refresh-info" class="last-refresh-info"></p>
-          <button id="refresh-sessions-btn" class="btn btn-ghost" type="button">
-            Refresh all sessions now
-          </button>
-        </div>
-      </section>
-
-      <section class="panel">
-        <h2 class="eyebrow">🔔 Notifications</h2>
-        <div class="panel-body">
-          <p class="hint">
-            Get a desktop notification when an exhausted account's 5-hour session quota resets and is ready to use again.
-          </p>
-          <div class="auto-refresh-row">
-            <label class="toggle-label" for="notifications-toggle">
-              <input id="notifications-toggle" type="checkbox" checked />
-              <span>Notify me when a session resets</span>
-            </label>
-          </div>
-        </div>
-      </section>
-
-      <section class="panel">
-        <h2 class="eyebrow">🤖 AI Summarizer</h2>
-        <div class="panel-body">
-          <p class="hint">
-            Your API key is encrypted in this browser. Summarizing sends your key
-            and selected conversation content directly to Google's Gemini API.
-          </p>
-          <div class="gemini-key-row">
-            <input
-              id="gemini-api-key-input"
-              type="password"
-              class="folder-input"
-              placeholder="Paste your Gemini API key here…"
-              spellcheck="false"
-              autocomplete="off"
-            />
-          </div>
-          <div class="folder-btn-row">
-            <button id="save-gemini-key-btn" class="btn btn-primary btn-sm" type="button">Save key</button>
-            <button id="clear-gemini-key-btn" class="btn btn-ghost btn-sm" type="button">Clear key</button>
-          </div>
-          <p id="gemini-key-settings-status" class="export-preview-path"></p>
-          <p class="hint" style="margin-top:6px">
-            🔗 Get a free key at
-            <a id="gemini-link" href="#" class="settings-link">ai.google.dev</a>
-          </p>
-        </div>
-      </section>
-
-      <section class="panel">
-        <h2 class="eyebrow">Export save location</h2>
-        <div class="panel-body">
-          <p class="hint">
-            Last successful export:
-          </p>
-          <p class="export-preview-path">
-            <code id="export-save-location">Export a chat to detect the full save location.</code>
-          </p>
-        </div>
-      </section>
-
-      <section class="panel">
-        <h2 class="eyebrow">Keyboard shortcuts</h2>
-        <div class="panel-body">
-          <ul id="shortcuts-list" class="shortcuts-list"></ul>
-          <button id="edit-shortcuts-btn" class="btn btn-ghost" type="button">
-            Edit shortcuts…
-          </button>
-        </div>
-      </section>
-
-      <section class="panel panel-last">
-        <h2 class="eyebrow">Encrypted backups</h2>
-        <div class="panel-body">
-          <p class="hint">
-            Save your accounts in a password-protected file. Older unencrypted
-            backups can still be restored. A forgotten password cannot be recovered.
-            Backups may contain active session credentials: store them like a password.
-            Encryption does not protect a compromised device.
-          </p>
-          <div class="btn-row">
-            <button id="backup-btn" class="btn btn-primary" type="button">Create encrypted backup</button>
-            <button id="restore-btn" class="btn btn-ghost" type="button">Restore backup</button>
-            <input id="restore-file-input" type="file" accept=".json,application/json" class="hidden" />
-          </div>
-          <form id="backup-create-form" class="backup-form hidden">
-            <label for="backup-password">Backup password
-              <input id="backup-password" type="password" autocomplete="new-password" maxlength="1024" required />
-            </label>
-            <label for="backup-password-confirm">Confirm password
-              <input id="backup-password-confirm" type="password" autocomplete="new-password" maxlength="1024" required />
-            </label>
-            <p class="hint">Use at least 12 characters. HotSwap does not save this password and cannot recover it.</p>
-            <p id="backup-password-warning" class="hint" role="status" aria-live="polite"></p>
-            <div class="btn-row">
-              <button id="backup-save-btn" class="btn btn-primary" type="submit">Encrypt &amp; download</button>
-              <button id="backup-cancel-btn" class="btn btn-ghost" type="button">Cancel</button>
-            </div>
-          </form>
-          <form id="backup-unlock-form" class="backup-form hidden">
-            <label for="backup-unlock-password">Password for this backup
-              <input id="backup-unlock-password" type="password" autocomplete="off" maxlength="1024" required />
-            </label>
-            <div class="btn-row">
-              <button id="backup-unlock-btn" class="btn btn-primary" type="submit">Unlock &amp; preview</button>
-              <button id="backup-unlock-cancel-btn" class="btn btn-ghost" type="button">Cancel</button>
-            </div>
-          </form>
-          <div id="backup-preview" class="backup-form hidden">
-            <p id="backup-preview-title"></p>
-            <ul id="backup-preview-labels"></ul>
-            <p class="hint">An encrypted file can still contain someone else's session. Confirm only if you trust its source. This preview expires after two minutes.</p>
-            <div class="btn-row">
-              <button id="backup-apply-btn" class="btn btn-primary" type="button">Confirm import</button>
-              <button id="backup-preview-cancel-btn" class="btn btn-ghost" type="button">Cancel</button>
-            </div>
-          </div>
-          <p id="backup-status" class="backup-feedback" role="status" aria-live="polite"></p>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <script type="module" src="popup.js"></script>
+  <header class="top">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect class="back" x="3" y="3" width="13" height="13" rx="4"/><rect class="front" x="8" y="8" width="13" height="13" rx="4"/></svg>
+    <span class="name">HotSwap</span>
+    <span class="grow"></span>
+    <button id="refresh" class="ghost square" type="button" title="Refresh usage" aria-label="Refresh usage"></button>
+    <button id="dashboard" class="ghost square" type="button" title="Open the dashboard" aria-label="Open the dashboard"></button>
+  </header>
+  <main>
+    <section id="accounts" class="tab" role="tabpanel" aria-labelledby="tab-accounts"></section>
+    <section id="chat" class="tab" role="tabpanel" aria-labelledby="tab-chat" hidden></section>
+    <section id="settings" class="tab" role="tabpanel" aria-labelledby="tab-settings" hidden></section>
+  </main>
+  <nav class="tabs" role="tablist" aria-label="HotSwap">
+    <button id="tab-accounts" type="button" role="tab" data-tab="accounts" data-icon="accounts" aria-controls="accounts" aria-selected="true">Accounts</button>
+    <button id="tab-chat" type="button" role="tab" data-tab="chat" data-icon="chat" aria-controls="chat" aria-selected="false" tabindex="-1">Chat</button>
+    <button id="tab-settings" type="button" role="tab" data-tab="settings" data-icon="settings" aria-controls="settings" aria-selected="false" tabindex="-1">Settings</button>
+  </nav>
 </body>
 </html>

@@ -31,6 +31,16 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Scripts and Run Unit Tests
+        run: |
+          npm run check
+          npm test
+
       - name: Run Production Packager
         run: |
           python tests/release_policy.py

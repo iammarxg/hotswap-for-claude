@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v2.0.0] - 2026-12-24
+
+HotSwap rebuilt from the ground up. Your accounts, settings, Gemini key and theme carry over by themselves, and backups made with any earlier version can still be restored.
+
+### Added
+- **Dashboard.** A full page with usage over time for every account, the chats of all your accounts in one searchable list, connections and settings. Read or copy a chat of any account without switching to it, or save many at once as text.
+- **More AI services for handoffs.** Next to Google Gemini: Claude API, OpenAI, OpenRouter, Groq, Mistral, DeepSeek, xAI, Together AI, Cerebras, Fireworks AI, Cohere, Ollama and LM Studio on your own computer, and any other OpenAI-compatible service. The text appears while it is written, with four ready-made prompts and room for your own.
+- **Continue in another account.** HotSwap switches, opens a new chat and puts the handoff in the message box. You press send.
+- **Alerts where you want them.** Desktop, ntfy, Telegram, Discord, Slack or a webhook, for a limit that is reached, a limit that renews, a percentage you choose, and an account that needs a new sign-in.
+- **Forecast.** Accounts show when a limit will be reached if you go on at the same pace.
+- **Export as ZIP, Markdown, web page, JSON or plain text,** or copy the conversation.
+- **More ways in:** side panel (sidebar in Firefox), right-click menu, `hs` in the address bar, usage on the toolbar button, an optional account button on claude.ai, and new shortcuts.
+- **Safety nets:** undo after removing an account, a question before an unsaved login would be lost, and a reminder when your backup is old.
+
+### Changed
+- New design in black and white, dark or light, with the warm Claude colours of 1.x as an option. Tabs, choices, bars and lists slide to their new place instead of jumping, and stay still if your system asks for less motion.
+- Usage of other accounts is now read without touching your login. Earlier versions swapped the cookies for each reading, which could disturb open Claude tabs.
+- After a switch, HotSwap opens Claude where the new account can use it. Chats of the previous account are no longer reloaded into an error page.
+- Plans and limits are shown as Claude reports them, including limits for single models and extra usage.
+
+### Fixed
+- Encrypted backups could not be created any more once background refresh had run.
+- Backups made with v1.0.0 to v1.3.0 were refused as "wrong password".
+- Signing in to another account by hand could overwrite a saved account.
+- Quick switch could choose an account whose weekly limit was already reached.
+- A plan that could not be read was saved and shown as Free.
+- Background refresh changed the order of recently used accounts.
+
+### Security
+- Keys of AI services and addresses for alerts stay in an encrypted store that only the background part of HotSwap can open.
+- Access to a service is asked for when you connect it and given back when you disconnect it. Installing or updating asks for nothing new.
+
+---
+
 ## [v1.3.2] - 2026-10-24
 
 ### Changed

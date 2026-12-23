@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>HotSwap dashboard</title>
+  <link rel="icon" href="icons/icon32.png">
+  <script src="ui/early.js"></script>
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-400.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-500.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="fonts/inter-600.woff2" crossorigin>
+  <link rel="stylesheet" href="ui/theme.css">
+  <link rel="stylesheet" href="dashboard/dashboard.css">
+  <link rel="modulepreload" href="ui/dom.js">
+  <link rel="modulepreload" href="ui/overlay.js">
+  <link rel="modulepreload" href="ui/rpc.js">
+  <link rel="modulepreload" href="ui/state.js">
+  <link rel="modulepreload" href="ui/icons.js">
+  <link rel="modulepreload" href="core/format.js">
+  <link rel="modulepreload" href="core/settings.js">
+  <link rel="modulepreload" href="ui/actions.js">
+  <link rel="modulepreload" href="ui/controls.js">
+  <link rel="modulepreload" href="core/limits.js">
+  <link rel="modulepreload" href="core/accounts.js">
+  <link rel="modulepreload" href="dashboard/overview.js">
+  <link rel="modulepreload" href="background/history.js">
+  <link rel="modulepreload" href="core/series.js">
+  <link rel="modulepreload" href="ui/notices.js">
+  <link rel="modulepreload" href="ui/open-popup.js">
+  <link rel="modulepreload" href="ui/parts.js">
+  <link rel="modulepreload" href="ui/welcome.js">
+  <link rel="modulepreload" href="dashboard/chart.js">
+  <script type="module" src="dashboard/main.js" blocking="render"></script>
+</head>
+<body>
+  <a class="skip button primary" href="#main">Skip to the content</a>
+  <div class="shell">
+    <aside class="side">
+      <div class="spread">
+        <a class="brand" href="#overview"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect class="back" x="3" y="3" width="13" height="13" rx="4"/><rect class="front" x="8" y="8" width="13" height="13" rx="4"/></svg>HotSwap</a>
+        <button id="menu" class="ghost square" type="button" aria-controls="nav" aria-expanded="false" aria-label="Menu"></button>
+      </div>
+      <nav id="nav" aria-label="Dashboard">
+        <a href="#overview" data-icon="overview">Overview</a>
+        <a href="#usage" data-icon="usage">Usage</a>
+        <a href="#chats" data-icon="chat">Chats</a>
+        <a href="#connections" data-icon="link">Connections</a>
+        <a href="#settings" data-icon="settings">Settings</a>
+      </nav>
+    </aside>
+    <main id="main" tabindex="-1">
+      <div id="page-overview" class="page" hidden></div>
+      <div id="page-usage" class="page" hidden></div>
+      <div id="page-chats" class="page" hidden></div>
+      <div id="page-connections" class="page" hidden></div>
+      <div id="page-settings" class="page" hidden></div>
+    </main>
+  </div>
+</body>
+</html>

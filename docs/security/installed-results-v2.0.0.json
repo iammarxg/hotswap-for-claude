@@ -1,0 +1,466 @@
+{
+  "version": "2.0.0",
+  "date": "2026-12-24",
+  "browsers": {
+    "chromium": "Chromium 159.0.8154.6",
+    "brave": "Brave, Chromium 159.0.8154.113",
+    "firefox": "Firefox 162.0"
+  },
+  "results": [
+    {
+      "browser": "brave",
+      "name": "accounts: a chat never opens in the wrong account",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "accounts: a chat never opens in the wrong account",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "accounts: a chat never opens in the wrong account",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "accounts: a free account learns its usage from an answer",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "accounts: a free account learns its usage from an answer",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "accounts: a free account learns its usage from an answer",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "accounts: a sign-in the browser refuses changes nothing",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "accounts: a sign-in the browser refuses changes nothing",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "accounts: a sign-in the browser refuses changes nothing",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "accounts: an ended session is noticed and repaired",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "accounts: an ended session is noticed and repaired",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "accounts: an ended session is noticed and repaired",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "accounts: an unsaved account is never lost silently",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "accounts: an unsaved account is never lost silently",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "accounts: an unsaved account is never lost silently",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "accounts: reads keep to their account while pages load and somebody switches",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "accounts: reads keep to their account while pages load and somebody switches",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "accounts: reads keep to their account while pages load and somebody switches",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "accounts: removing can be undone, but not forever",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "accounts: removing can be undone, but not forever",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "accounts: removing can be undone, but not forever",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "accounts: save, add and switch",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "accounts: save, add and switch",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "accounts: save, add and switch",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "accounts: usage of all accounts is read without touching the open one",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "accounts: usage of all accounts is read without touching the open one",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "accounts: usage of all accounts is read without touching the open one",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "backup: a look inside is good for one restore from the same window",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "backup: a look inside is good for one restore from the same window",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "backup: a look inside is good for one restore from the same window",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "backup: an interrupted download is not a backup",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "backup: an interrupted download is not a backup",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "backup: an interrupted download is not a backup",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "backup: create an encrypted file",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "backup: create an encrypted file",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "backup: create an encrypted file",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "backup: files from every earlier version",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "backup: files from every earlier version",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "backup: files from every earlier version",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "backup: full storage changes nothing",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "backup: full storage changes nothing",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "backup: restore after a look inside",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "backup: restore after a look inside",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "backup: restore after a look inside",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "backup: the way from the dashboard to a new file",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "backup: the way from the dashboard to a new file",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "backup: the way from the dashboard to a new file",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "dashboard: a setting shows everywhere at once",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "dashboard: a setting shows everywhere at once",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "dashboard: a setting shows everywhere at once",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "dashboard: alerts reach a webhook",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "dashboard: alerts reach a webhook",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "dashboard: alerts reach a webhook",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "dashboard: chats of every account, read without switching",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "dashboard: chats of every account, read without switching",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "dashboard: chats of every account, read without switching",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "dashboard: chats of several accounts in one file",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "dashboard: chats of several accounts in one file",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "dashboard: chats of several accounts in one file",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "dashboard: every page fits any width",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "dashboard: every page fits any width",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "dashboard: every page fits any width",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "dashboard: shortcuts, the menu, the address bar and notifications",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "dashboard: shortcuts, the menu, the address bar and notifications",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "export: Markdown, web page, JSON, plain text and the clipboard",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "export: Markdown, web page, JSON, plain text and the clipboard",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "export: Markdown, web page, JSON, plain text and the clipboard",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "export: a chat of 1,000 messages with all its files",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "export: a chat of 1,000 messages with all its files",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "export: a chat of 1,000 messages with all its files",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "export: cancel, and a switch while one is running",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "export: cancel, and a switch while one is running",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "export: cancel, and a switch while one is running",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "export: reads the page itself when Claude does not answer",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "export: reads the page itself when Claude does not answer",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "export: reads the page itself when Claude does not answer",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "handoff: without AI into another account",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "handoff: without AI into another account",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "handoff: without AI into another account",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "handoff: written by Gemini",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "handoff: written by Gemini",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "handoff: written by Gemini",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "handoff: written by a server on this computer",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "handoff: written by a server on this computer",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "handoff: written by a server on this computer",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "page: the usage pill",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "page: the usage pill",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "page: the usage pill",
+      "ok": true
+    },
+    {
+      "browser": "brave",
+      "name": "update: from 1.3.2, with accounts, settings and the Gemini key",
+      "ok": true
+    },
+    {
+      "browser": "chromium",
+      "name": "update: from 1.3.2, with accounts, settings and the Gemini key",
+      "ok": true
+    },
+    {
+      "browser": "firefox",
+      "name": "update: from 1.3.2, with accounts, settings and the Gemini key",
+      "ok": true
+    }
+  ]
+}

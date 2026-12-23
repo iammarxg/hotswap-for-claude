@@ -1,0 +1,61 @@
+{
+  "kind": "hotswap-for-claude-backup",
+  "exportedAt": "2026-12-23T10:12:16.919Z",
+  "extensionVersion": "1.2.1",
+  "warning": "This file contains raw session cookies for your saved accounts — treat it like a password. Delete it once you've restored from it.",
+  "profiles": [
+    {
+      "id": "722437ba-c340-49db-b97b-eb48b35bf7d0",
+      "label": "Synthetic account",
+      "email": null,
+      "usage": {
+        "limits": {
+          "session": {
+            "percentage": 12,
+            "resetsAt": 1792040400000
+          },
+          "weekly": {
+            "percentage": 40,
+            "resetsAt": 1792299600000
+          },
+          "sonnetWeekly": null,
+          "opusWeekly": null,
+          "fableWeekly": null
+        },
+        "subscriptionTier": "claude_free",
+        "capturedAt": 1798020736919
+      },
+      "color": null,
+      "cookies": [
+        {
+          "name": "sessionKey",
+          "value": "synthetic-session",
+          "domain": ".claude.ai",
+          "path": "/",
+          "secure": true,
+          "httpOnly": true,
+          "sameSite": "lax",
+          "session": false,
+          "hostOnly": false,
+          "expirationDate": 1900000000.5,
+          "storeId": "0"
+        },
+        {
+          "name": "lastActiveOrg",
+          "value": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "domain": "claude.ai",
+          "path": "/",
+          "secure": false,
+          "httpOnly": false,
+          "sameSite": "unspecified",
+          "session": true,
+          "hostOnly": true,
+          "storeId": "0"
+        }
+      ],
+      "createdAt": 1798020736881,
+      "updatedAt": 1798020736918,
+      "lastRefreshedAt": 1798020736918
+    }
+  ]
+}

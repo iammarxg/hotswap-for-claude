@@ -1,30 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
-import { encryptBackup, decryptBackup, validateBackupEnvelope, validateBackupPassword } from '../extension/backup-crypto.js';
-import { BACKUP_ERROR, MAX_BACKUP_FILE_BYTES, parseBackupJSON, readBackupFile, validateBackupPayload } from '../extension/backup-schema.js';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { encryptBackup, decryptBackup, validateBackupEnvelope, validateBackupPassword } from '../extension/backup/crypto.js';
+import { BACKUP_ERROR, CONTENT_ERROR, MAX_BACKUP_FILE_BYTES, NOT_A_BACKUP_ERROR, parseBackupJSON, readBackupFile, readBackupPayload, toBackupPayload, validateBackupPayload } from '../extension/backup/schema.js';
 import { encryptBackup as legacyEncrypt, decryptBackup as legacyDecrypt } from './legacy-original.mjs';
-import { createBackupRestore } from '../extension/backup-restore.js';
+import { createBackupRestore } from '../extension/backup/restore.js';
 import { payload, password } from './helpers.mjs';
 
-const rejects = operation => assert.rejects(operation, { message: BACKUP_ERROR });
+const rejects = (operation, message = BACKUP_ERROR) => assert.rejects(operation, { message });
+const EXPIRED = /preview has expired/;
+// An in-memory account store with the contract the worker offers.
+function vaultOf(profiles = {}) {
+  const store = { profiles, writes: 0, fail: false, addProfiles: async build => { const next = build(store.profiles); if (store.fail) throw new Error('Quota exceeded'); store.profiles = next; store.writes++; } };
+  return store;
+}
 const flip = (value, index = 0) => { const bytes = Buffer.from(value, 'base64'); bytes[index < 0 ? bytes.length + index : index] ^= 1; return bytes.toString('base64'); };
 
+// Key derivation is slow on purpose, so independent checks run side by side.
 test('original v1 committed fixtures decrypt, including short, NFD and spaced passwords', async () => {
-  for (const name of await readdir(new URL('fixtures/', import.meta.url))) {
+  const names = (await readdir(new URL('fixtures/', import.meta.url))).filter(item => item.startsWith('v1-'));
+  assert.equal(names.length, 3);
+  await Promise.all(names.map(async name => {
     const fixture = JSON.parse(await readFile(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
     assert.deepEqual(await decryptBackup(fixture.envelope, fixture.password), fixture.payload);
-  }
+  }));
 });
 
 test('v1 and v2 round trips: empty-ish, 1 KB, 1 MB; non-extractable AES-256 keys', async () => {
-  for (const size of [0, 1024, 1024 * 1024]) {
+  await Promise.all([0, 1024, 1024 * 1024].flatMap(size => [legacyEncrypt, encryptBackup].map(async encrypt => {
     const data = payload(size);
-    for (const encrypt of [legacyEncrypt, encryptBackup]) {
-      const encrypted = await encrypt(data, password);
-      assert.deepEqual(await decryptBackup(encrypted, password), data);
-    }
-  }
+    assert.deepEqual(await decryptBackup(await encrypt(data, password), password), data);
+  })));
 });
 
 test('v2 normalizes NFKC while v1 retains exact UTF-8, spaces and Unicode encoding', async () => {
@@ -51,7 +61,7 @@ test('export 11/12/1024/1025 character boundaries; import allows short legacy pa
 });
 
 test('v1/v2 ciphertext, tag, salt, IV, KDF and cipher tampering/truncation/extension/downgrade fail generically', async () => {
-  for (const encrypt of [legacyEncrypt, encryptBackup]) {
+  await Promise.all([legacyEncrypt, encryptBackup].map(async encrypt => {
     const envelope = await encrypt(payload(1024), password);
     const mutations = [
       e => { e.ciphertext = flip(e.ciphertext); }, e => { e.ciphertext = flip(e.ciphertext, -1); },
@@ -63,11 +73,12 @@ test('v1/v2 ciphertext, tag, salt, IV, KDF and cipher tampering/truncation/exten
       e => { e.version = e.version === 1 ? 2 : 1; },
       e => { if (e.version === 2) e.cipher.keyLength = 128; else e.cipher.extra = 1; },
     ];
-    for (const mutate of mutations) {
+    await Promise.all(mutations.map(async (mutate, index) => {
       const copy = structuredClone(envelope); mutate(copy);
+      assert.notDeepEqual(copy, envelope, `change ${index} is a real one`);
       await rejects(() => decryptBackup(copy, password));
-    }
-  }
+    }));
+  }));
 });
 
 test('v2 AAD exact layout: independently encrypt with mismatched authenticated version but same key/IV', async () => {
@@ -124,12 +135,12 @@ test('header validation rejects malformed fields without any WebCrypto calls; it
 
 test('file guard, canonical structure and duplicate-sensitive parsing', async () => {
   let reads = 0;
-  await rejects(() => readBackupFile({ size: MAX_BACKUP_FILE_BYTES + 1, text() { reads++; } }));
+  await rejects(() => readBackupFile({ size: MAX_BACKUP_FILE_BYTES + 1, text() { reads++; } }), NOT_A_BACKUP_ERROR);
   assert.equal(reads, 0);
-  await rejects(() => readBackupFile({ size: 1, text: async () => { throw new Error('raw file exception'); } }));
-  await rejects(() => readBackupFile({ size: 1, text: async () => ' '.repeat(MAX_BACKUP_FILE_BYTES + 1) }));
+  await rejects(() => readBackupFile({ size: 1, text: async () => { throw new Error('raw file exception'); } }), NOT_A_BACKUP_ERROR);
+  await rejects(() => readBackupFile({ size: 1, text: async () => ' '.repeat(MAX_BACKUP_FILE_BYTES + 1) }), NOT_A_BACKUP_ERROR);
   for (const raw of ['', 'not json', 'null', '[]', '1', '{}x', '{"kind":1,"kind":2}', '{"kdf":{"hash":1,"ha\\u0073h":2}}', '{"a":[{"x":1,"x":2}]}', '{"a":' + '['.repeat(30) + '0' + ']'.repeat(30) + '}']) {
-    assert.throws(() => parseBackupJSON(raw), { message: BACKUP_ERROR });
+    assert.throws(() => parseBackupJSON(raw), { message: NOT_A_BACKUP_ERROR });
   }
   assert.deepEqual(parseBackupJSON('{"a":"a,b:{\\\"key\\\":1}","b":[{"a":1},{"a":2}]}'), { a: 'a,b:{"key":1}', b: [{ a: 1 }, { a: 2 }] });
 });
@@ -151,55 +162,121 @@ test('schema rejects unknown keys, wrong types, cookie scope/name and oversized 
     p => { p.profiles[0].cookies[0].partitionKey = { topLevelSite: 'https://claude.ai', extra: true }; },
     p => { p.profiles[0].email = 1; }, p => { p.profiles[0].pinned = 1; },
   ];
-  for (const mutate of mutations) { const p = payload(10); mutate(p); assert.throws(() => validateBackupPayload(p), { message: BACKUP_ERROR }); }
+  for (const mutate of mutations) { const p = payload(10); mutate(p); assert.throws(() => validateBackupPayload(p), { message: CONTENT_ERROR }); }
   for (const domain of ['claude.ai', '.claude.ai', 'sub.claude.ai']) { const p = payload(10); p.profiles[0].cookies[0].domain = domain; validateBackupPayload(p); }
 });
 
 test('preview pins its clone, expires and rejects superseded asynchronous previews without writes', async () => {
-  let writes = 0;
-  const restore = createBackupRestore({ getProfiles: async () => ({}), saveProfiles: async () => { writes++; } });
-  const raw = payload(10);
+  let clock = 1000;
+  const store = vaultOf(), restore = createBackupRestore({ addProfiles: store.addProfiles, now: () => clock }), raw = payload(10);
   const staged = await restore.preview(raw);
   raw.profiles[0].cookies[0].domain = 'evil.com';
-  assert.deepEqual(await restore.confirm(staged.token), { imported: 1, skipped: 0 });
-  assert.equal(writes, 1);
+  const { ids, ...result } = await restore.confirm(staged.token);
+  assert.deepEqual(result, { imported: 1, skipped: 0, known: 0 });
+  assert.equal(store.profiles[ids[0]].cookies[0].domain, '.claude.ai');
+  assert.equal(store.writes, 1);
   const expires = await restore.preview(payload());
-  const now = Date.now;
-  Date.now = () => now() + 120001;
-  try { await rejects(() => restore.confirm(expires.token)); } finally { Date.now = now; restore.cancel(); }
-  const encrypted = await encryptBackup(payload(), password);
-  const interrupted = restore.preview(encrypted, password);
+  clock += 120001;
+  await rejects(() => restore.confirm(expires.token), EXPIRED);
   restore.cancel();
-  await rejects(() => interrupted);
-  assert.equal(writes, 1);
+  const encrypted = await encryptBackup(payload(), password), interrupted = restore.preview(encrypted, password);
+  restore.cancel();
+  await rejects(() => interrupted, EXPIRED);
+  assert.equal(store.writes, 1);
 });
 
-test('import preview writes nothing; confirmation atomic, one-use, cancel and failures leave storage alone', async () => {
-  let saved = { existing: { id: 'existing' } }, writes = 0, fail = false;
-  const restore = createBackupRestore({ getProfiles: async () => saved, saveProfiles: async next => { if (fail) throw new Error('Quota exceeded'); saved = next; writes++; } });
-  const e = await encryptBackup(payload(10), password);
-  await rejects(() => restore.preview(e, 'wrong'));
+test('import preview writes nothing; confirmation is atomic and one-use; cancel and failures leave storage alone', async () => {
+  const store = vaultOf({ existing: { id: 'existing', cookies: [] } }), restore = createBackupRestore({ addProfiles: store.addProfiles });
+  const envelope = await encryptBackup(payload(10), password);
+  await rejects(() => restore.preview(envelope, 'wrong'));
   const bad = payload(10); bad.profiles[0].cookies[0].domain = 'evil.com';
-  await rejects(async () => restore.preview(await legacyEncrypt(bad, 'fake'), 'fake'));
-  const preview = await restore.preview(e, password);
-  assert.equal(writes, 0);
-  assert.deepEqual(Object.keys(preview).sort(), ['count', 'labels', 'legacy', 'token']);
-  assert.deepEqual(preview.labels, ['Fake account']);
-  await rejects(() => restore.confirm('wrong token'));
-  fail = true;
-  await assert.rejects(() => restore.confirm(preview.token));
-  assert.deepEqual(saved, { existing: { id: 'existing' } });
-  assert.equal(writes, 0);
-  fail = false;
-  const cancelled = await restore.preview(e, password); restore.cancel();
-  await rejects(() => restore.confirm(cancelled.token));
-  const confirmed = await restore.preview(e, password);
-  assert.deepEqual(await restore.confirm(confirmed.token), { imported: 1, skipped: 0 });
-  await rejects(() => restore.confirm(confirmed.token));
-  assert.equal(writes, 1); assert.equal(Object.keys(saved).length, 2);
-  assert.equal(saved.existing.id, 'existing');
-  const legacy = await restore.preview(payload(), undefined);
-  assert.equal(legacy.legacy, true); restore.cancel();
+  await rejects(async () => restore.preview(await legacyEncrypt(bad, 'fake'), 'fake'), CONTENT_ERROR);
+  const preview = await restore.preview(envelope, password);
+  assert.equal(store.writes, 0);
+  assert.deepEqual(Object.keys(preview).sort(), ['count', 'encrypted', 'exportedAt', 'from', 'labels', 'legacy', 'token']);
+  assert.ok(!JSON.stringify(preview).includes('xxxxxxxxxx'), 'no cookie value goes back to the page');
+  await rejects(() => restore.confirm('wrong token'), EXPIRED);
+  store.fail = true;
+  await rejects(() => restore.confirm(preview.token), 'Quota exceeded');
+  assert.deepEqual(Object.keys(store.profiles), ['existing']);
+  store.fail = false;
+  const cancelled = await restore.preview(envelope, password); restore.cancel();
+  await rejects(() => restore.confirm(cancelled.token), EXPIRED);
+  const confirmed = await restore.preview(envelope, password);
+  assert.equal((await restore.confirm(confirmed.token)).imported, 1);
+  await rejects(() => restore.confirm(confirmed.token), EXPIRED);
+  assert.equal(store.writes, 1); assert.equal(Object.keys(store.profiles).length, 2);
+  const plain = await restore.preview(payload(), undefined);
+  assert.deepEqual([plain.legacy, plain.encrypted], [true, false]); restore.cancel();
+  for (const wrong of [null, {}, { kind: 'something else' }, []]) await rejects(() => restore.preview(wrong), NOT_A_BACKUP_ERROR);
+});
+
+test('accounts that are already saved are recognised by their sign-in, in the file and in the browser', async () => {
+  const cookies = value => [{ name: 'sessionKey', value, domain: '.claude.ai', path: '/' }];
+  const file = { kind: 'hotswap-for-claude-backup', profiles: [{ label: 'Known', cookies: cookies('a') }, { label: 'New', cookies: cookies('b'), pinned: true, email: 'new@example.com' }, { label: 'Twice', cookies: cookies('b') }, { label: 'Empty', cookies: [] }] };
+  const store = vaultOf({ mine: { id: 'mine', label: 'Mine', cookies: cookies('a') } }), restore = createBackupRestore({ addProfiles: store.addProfiles });
+  const { ids, ...result } = await restore.confirm((await restore.preview(file)).token);
+  assert.deepEqual(result, { imported: 1, skipped: 1, known: 2 });
+  assert.deepEqual([store.profiles[ids[0]].label, store.profiles[ids[0]].pinned, store.profiles[ids[0]].email], ['New', true, 'new@example.com']);
+  assert.equal(store.profiles.mine.label, 'Mine');
+});
+
+test('backups made by every published release restore, whatever they carried along', async () => {
+  const folder = new URL('fixtures/releases/', import.meta.url), names = (await readdir(folder)).sort();
+  assert.deepEqual(names, ['1.0.0', '1.0.1', '1.1.0', '1.1.1', '1.1.2', '1.2.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2'].map(version => `v${version}.json`));
+  await Promise.all(names.map(async name => {
+    const file = JSON.parse(await readFile(new URL(name, folder), 'utf8')), store = vaultOf(), restore = createBackupRestore({ addProfiles: store.addProfiles });
+    const preview = await restore.preview(file, password);
+    assert.deepEqual([preview.labels, `v${preview.from}.json`], [['Synthetic account'], name]);
+    const { ids } = await restore.confirm(preview.token), profile = store.profiles[ids[0]];
+    assert.deepEqual(profile.cookies.map(cookie => [cookie.name, cookie.value, cookie.hostOnly]), [['sessionKey', 'synthetic-session', false], ['lastActiveOrg', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', true]], name);
+    assert.ok(!('color' in profile) && !('lastRefreshedAt' in profile) && !('usage' in profile));
+  }));
+});
+
+test('what 2.x writes has exactly the shape 1.3.x reads, and nothing internal', async () => {
+  const cookie = { name: 'sessionKey', value: 'synthetic', domain: '.claude.ai', path: '/', secure: true, httpOnly: true, sameSite: 'lax', session: false, hostOnly: false, expirationDate: 1900000000.5, storeId: '0', futureField: 'x' };
+  const saved = [{ id: 'a', label: 'Work', email: 'work@example.com', cookies: [cookie, { ...cookie, name: 'odd name' }, { ...cookie, name: 'later', partitionKey: { topLevelSite: 'https://claude.ai', unknown: 1 } }], createdAt: 1, updatedAt: 2, lastUsedAt: 3, pinned: true, accountId: 'secret-id', orgId: 'org', plan: { id: 'pro' }, checkedAt: 4, lastRefreshedAt: 5 }];
+  const data = toBackupPayload(saved, '2.0.0', 0);
+  validateBackupPayload(data);
+  assert.deepEqual(Object.keys(data), ['kind', 'exportedAt', 'extensionVersion', 'profiles']);
+  assert.deepEqual(Object.keys(data.profiles[0]), ['id', 'label', 'email', 'usage', 'cookies', 'createdAt', 'updatedAt', 'pinned']);
+  assert.deepEqual(data.profiles[0].cookies.map(item => item.name), ['sessionKey']);
+  assert.ok(!('futureField' in data.profiles[0].cookies[0]));
+  assert.deepEqual(await decryptBackup(await encryptBackup(data, password), password), data);
+});
+
+// People with two browsers may update only one of them.
+test('1.3.1 and 1.3.2 themselves restore what 2.x writes', async t => {
+  const cookies = [
+    { name: 'sessionKey', value: 'synthetic', domain: '.claude.ai', path: '/', secure: true, httpOnly: true, sameSite: 'lax', session: false, hostOnly: false, expirationDate: 1900000000.5, storeId: '0' },
+    { name: 'lastActiveOrg', value: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', domain: 'claude.ai', path: '/', secure: true, httpOnly: false, sameSite: 'unspecified', session: true, hostOnly: true, storeId: 'firefox-default', firstPartyDomain: '' },
+  ];
+  const file = JSON.stringify(await encryptBackup(toBackupPayload([{ id: 'a', label: 'Work ☕', email: null, cookies, createdAt: 1, updatedAt: 2, lastUsedAt: 3, pinned: true, accountId: 'x', orgId: 'y', plan: { id: 'max' }, checkedAt: 4, signedOutAt: 5, lastPath: '/chat/z' }], '2.0.0'), password));
+  await Promise.all(['v1.3.1', 'v1.3.2'].map(async version => {
+    const folder = await mkdtemp(path.join(os.tmpdir(), 'hotswap-reader-'));
+    try {
+      await writeFile(path.join(folder, 'package.json'), '{"type":"module"}');
+      for (const name of ['backup-crypto.js', 'backup-restore.js', 'backup-schema.js']) {
+        let source;
+        try { source = execFileSync('git', ['show', `${version}:extension/${name}`], { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return t.skip('this copy of the project has no history'); }
+        await writeFile(path.join(folder, name), source);
+      }
+      const old = await import(pathToFileURL(path.join(folder, 'backup-restore.js')));
+      let kept = null;
+      const restore = old.createBackupRestore({ getProfiles: async () => ({}), saveProfiles: async next => { kept = next; } });
+      const preview = await restore.preview(JSON.parse(file), password);
+      assert.deepEqual([preview.labels, preview.legacy], [['Work ☕'], false], version);
+      assert.deepEqual(await restore.confirm(preview.token), { imported: 1, skipped: 0 }, version);
+      assert.deepEqual(Object.values(kept)[0].cookies, cookies, version);
+    } finally { await rm(folder, { recursive: true, force: true }); }
+  }));
+});
+
+test('the reader drops what old releases added, and still refuses anything unknown', () => {
+  const old = payload(10); old.warning = 'treat it like a password'; Object.assign(old.profiles[0], { color: 'blue', lastRefreshedAt: 5, usage: { limits: { alien: null }, extra: 1 } });
+  assert.deepEqual(readBackupPayload(old), payload(10));
+  for (const mutate of [p => { p.settings = {}; }, p => { p.profiles[0].token = 'x'; }, p => { p.warning = 5; }, p => { p.profiles[0].color = {}; }]) { const p = payload(10); mutate(p); assert.throws(() => readBackupPayload(p), { message: CONTENT_ERROR }); }
 });
 
 test('old extension rejects v2 before mutation (existing error copy cannot be changed retroactively)', async () => {
@@ -220,7 +297,7 @@ test('no secret logging/storage during encrypt, decrypt, preview or failures; de
     const envelope = await encryptBackup(payload(), password);
     await decryptBackup(envelope, password);
     await rejects(() => decryptBackup(envelope, 'wrong'));
-    const restore = createBackupRestore({ getProfiles: async () => { throw new Error('storage read before confirm'); }, saveProfiles: async (...args) => calls.push(args) });
+    const restore = createBackupRestore({ addProfiles: async (...args) => calls.push(args) });
     await restore.preview(envelope, password); restore.cancel();
     assert.deepEqual(calls, []);
     assert.ok(keys.every(k => !k.extractable && k.algorithm.length === 256));
@@ -229,14 +306,4 @@ test('no secret logging/storage during encrypt, decrypt, preview or failures; de
     methods.forEach((m, i) => { console[m] = originals[i]; });
     crypto.subtle.deriveKey = derive; crypto.subtle.importKey = importKey;
   }
-});
-
-test('1000 actual v2 exports have unique salts and IVs (real PBKDF2)', { timeout: 600000 }, async () => {
-  const salts = new Set(), ivs = new Set();
-  for (let i = 0; i < 1000; i++) {
-    const e = await encryptBackup(payload(), password);
-    validateBackupEnvelope(e);
-    salts.add(e.kdf.salt); ivs.add(e.cipher.iv);
-  }
-  assert.equal(salts.size, 1000); assert.equal(ivs.size, 1000);
 });

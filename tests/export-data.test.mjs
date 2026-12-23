@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeConversation, buildExportMarkdown, attachmentUrl, safeFilename, downloadFilename, summaryFileSection, attachmentReport } from '../extension/export-data.js';
+import { cleanPageSnapshot, normalizeConversation, buildExportMarkdown, attachmentUrl, safeFilename, titleName, downloadFilename, summaryFileSection, attachmentReport } from '../extension/export/data.js';
 
 const org = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const chat = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -76,6 +76,16 @@ test('safe filenames preserve Unicode and extensions, removing traversal and Win
   assert.equal(safeFilename('CON.bat'),'_CON.bat');
   assert.equal(downloadFilename("attachment; filename*=UTF-8''%D9%85%D9%84%D9%81.pdf",'fallback'),'ملف.pdf');
 });
+test('titles become file names without losing words',()=>{
+  assert.equal(titleName('Plan: part 1/2 <draft>'),'Plan- part 1-2 -draft-');
+  assert.equal(titleName(`${'a'.repeat(79)}\u{1f600}`),'a'.repeat(79),'no half of a character is left at the end');
+  assert.deepEqual([titleName(''),titleName(null),titleName('ends with dots...'),titleName('CON')],['Claude chat','Claude chat','ends with dots','_CON']);
+});
+test('invisible characters some browsers refuse are removed from names',()=>{
+  assert.equal(safeFilename('a\u202eb\u200bc.pdf'),'abc.pdf');
+  assert.equal(safeFilename('x'.repeat(400)+'.pdf').length,180);
+  assert.ok(safeFilename('x'.repeat(400)+'.pdf').endsWith('.pdf'));
+});
 test('source identity mismatch is rejected',()=>assert.throws(()=>normalizeConversation({uuid:'different',chat_messages:[]},{orgId:org,chatId:chat}),/identity/i));
 
 test('summary text is included only from collected excerpts and remains bounded',()=>{
@@ -99,4 +109,14 @@ test('legacy text artifacts retain exact source as separate versioned files',()=
   assert.equal(out.attachments[0].source,'inline');
   assert.equal(out.attachments[0].filename,'Demo.html');
   assert.equal(out.attachments[0].inlineText,'<h1>exact\n\nsource</h1>');
+});
+
+test('the page fallback is rebuilt field by field and never claims a complete read by itself',()=>{
+  const raw={chatId:chat,title:'T',messages:[{id:'a',role:'user',text:'hi',attachmentIds:['f',5],evil:1},{role:'other',text:7}],attachments:[{id:'f',filename:'../x.txt',url:'https://evil.example',status:'saved'}],completeness:{}};
+  const out=cleanPageSnapshot(raw,{chatId:chat,orgId:org});
+  assert.deepEqual(out.messages.map(m=>[m.role,m.text,m.attachmentIds]),[['user','hi',['f']],['assistant','',[]]]);
+  assert.deepEqual([out.attachments[0].filename,out.attachments[0].status,out.attachments[0].url,out.attachments[0].source],['x.txt','pending',undefined,'unresolved']);
+  assert.equal(out.completeness.complete,false);
+  assert.deepEqual(out.warnings,['DOM_COVERAGE_UNVERIFIED']);
+  assert.throws(()=>cleanPageSnapshot({...raw,chatId:'other'},{chatId:chat}),/identity/);
 });

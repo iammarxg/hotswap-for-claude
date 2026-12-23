@@ -1,5 +1,21 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Claude export — HotSwap</title><link rel="stylesheet" href="export-runner.css"></head>
-<body><main><h1>Claude export</h1><p id="progress" role="status">Starting export…</p><p>Your export continues when the popup closes. Keep this tab open until it finishes.</p><button id="cancel" type="button">Cancel export</button><pre id="result"></pre></main><script type="module" src="export-runner.js"></script></body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Claude export</title>
+  <link rel="icon" href="icons/icon32.png">
+  <script src="ui/early.js"></script>
+  <link rel="stylesheet" href="ui/theme.css">
+  <script type="module" src="export/runner.js"></script>
+</head>
+<body class="task">
+  <main class="panel stack">
+    <h1 id="title">Claude export</h1>
+    <p id="progress" class="clip" role="status">Starting</p>
+    <div id="bar" class="meter going" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p id="note" class="hint">It goes on when you close the popup or look at something else. Only this tab and the chat have to stay open.</p>
+    <button id="cancel" type="button">Cancel export</button>
+  </main>
+</body>
 </html>

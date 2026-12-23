@@ -4,88 +4,85 @@ Read [the shared contributor instructions](../CLAUDE.md) first. Scripts and mani
 
 ## Setup and source map
 
-Use a recent Node.js with native Web Crypto, `node:test`, and global WebSocket support (Node 22 or newer is a practical baseline), plus Python 3. The root project has no npm dependencies to install. Browser automation needs an existing Playwright installation and browser; Playwright is not declared in the root package.
-
-Examples show ordinary commands. In environments configured for RTK, prefix them with `rtk` (or `rtk proxy` for raw output), following the host's instructions.
+You need Node.js 22 or newer and Python 3. There is nothing to install: the extension has no runtime dependencies, no bundler and no build step. The files in `extension/` are the files that run. Browser tests need Brave, Firefox or a Chromium from Playwright, which the project does not install.
 
 | Path | Responsibility |
 | --- | --- |
-| `extension/background.js` | Cookie switching, usage cache/alarms, credentials, backup dispatch, export jobs and downloads |
-| `extension/blob-capture-init.js` | MAIN-world document-start completion SSE and HTTP 429 observer; no download interception |
-| `extension/sse-bridge-content.js` | ISOLATED-world bridge from page messages to background |
-| `extension/popup.html`, `popup.css`, `popup.js` | Accounts, settings, tools, backup confirmation, export controls/progress |
-| `extension/export-page-script.js`, `export-reader.js` | Serialized MAIN reader, authenticated file streams and DOM fallback |
-| `extension/export-data.js` | Pure branch normalization, file identities and Markdown generation |
-| `extension/export-jobs.js` | Registered source/runner orchestration, popup reconnect and session coordination |
-| `extension/export-runner.*`, `export-staging.js` | Extension-owned job UI, temporary IndexedDB chunks and ZIP download |
-| `extension/zip-builder.js` | Blob-backed stored ZIP construction with classic ZIP bounds checks |
-| `extension/export-location.js` | Last successful download location |
-| `extension/transcript-summarizer.js` | Gemini handoff prompt construction |
-| `extension/backup-crypto.js`, `backup-schema.js`, `backup-restore.js` | Crypto, bounds/schema, staged preview and confirmed import |
-| `extension/secret-vault.js` | Background-only atomic encrypted IndexedDB credential storage/migration |
-| `tests/` | Node regression/crypto tests, installed-browser backup checks and release-package validation |
-| `docs/security/` | Backup specification, threat model and dated evidence |
-| `package.py`, `.github/workflows/release.yml` | Browser packages and tag-driven release workflow |
+| `extension/core/` | Pure rules without browser APIs: limits, plans, formatting, accounts, settings, providers, alert channels, Markdown, cookies, chart series |
+| `extension/background.js`, `background/` | The worker. `router.js` checks who may send which command; `store.js` serializes every write; `claude.js` is the only file that reads claude.ai; `jar.js` swaps cookies; the others own one feature each |
+| `extension/backup/` | Backup schema, crypto and staged restore |
+| `extension/export/` | Page reader, transcript data, ZIP writer, chunk staging, jobs and the export page |
+| `extension/content/` | `usage-observer.js` (page world, watches usage in answers), `bridge.js` (passes it on), `pill.js` (optional account button) |
+| `extension/ui/` | Parts both pages share: theme, early start, DOM helper, state, dialogs, controls |
+| `extension/popup/`, `popup.html` | Popup, side panel and Firefox sidebar |
+| `extension/dashboard/`, `dashboard.html` | Dashboard: overview, usage, chats, connections, settings |
+| `extension/fonts/` | Inter in three fixed weights, with its licence |
+| `tests/*.test.mjs` | Unit tests of the real modules with a pretend browser (`tests/support/`) |
+| `tests/installed.mjs`, `tests/installed/` | The built packages in real browsers against a pretend claude.ai |
+| `package.py`, `.github/workflows/release.yml` | Browser packages and the tag-driven release |
 
-The ignored `src/` tree is historical private source, not a required build input. Private `scripts/` contains maintainer checks and store-kit tooling; inspect each script because some still target that older implementation.
+The ignored `src/` tree is historical private source, not a build input. Private `scripts/` holds maintainer tools.
 
-## Execution and export flow
+## How it works
 
-The page's MAIN world owns DOM/blob access; the ISOLATED content script owns the runtime bridge. Background owns privileged cookies, storage, downloads, secrets, and orchestration. Popup initiates operations and displays results. Functions passed through `chrome.scripting.executeScript` are serialized: injected scraper code must work without module-scope closures or imports.
+**Commands.** Pages send `{ cmd: 'area.action', ... }` and get `{ ok: true, data }` or `{ ok: false, error, code }`. The table in `background/router.js` lists for every command which page may send it. Backup commands are for the popup only, never for a tab. Content scripts may only report usage and use the account button.
 
-Export jobs use an inactive extension-owned runner tab, independent of popup lifetime. Background binds it to a source tab/chat/organization, relays MAIN reads, and coordinates cookie-changing usage/session operations. Popup progress uses the `export-chat` port and reconnects on opening. Cancellation aborts the registered reader and only the job's own final download.
+**Storage.** Everything durable is in `storage.local`; secrets are in an encrypted IndexedDB vault; usage history is in IndexedDB. All writes go through `change()` in `background/store.js`, one after the other. After each change the worker writes `view`, a copy without cookies. Pages paint from it and follow `storage.onChanged`, so they never wait for the worker. Version 1.x keys are taken over at the first start.
 
-The primary reader uses Claude's conversation response and original file endpoints. The DOM fallback traverses overlapping viewports and checks indexed coverage instead of jumping between endpoints. See [export development](export-development.md) before changing readers, file routes, chunk transfer or completeness rules.
+**Reading claude.ai.** Every read names the account it is for. If the browser is signed in with exactly that session, the read uses it, and is thrown away if the login changed meanwhile. Otherwise it is an isolated read: a session rule of `declarativeNetRequest` sets the saved cookies on this one request, and `webRequest` picks up renewed cookies. The browser's own cookies are not touched, so open tabs notice nothing. `webRequest` also shows whether the saved sign-in really went out: if the browser or another extension removed it, Claude's "not signed in" is not held against the account. A session that was refused is marked and only asked again on Refresh, on "Check again", or to keep it alive.
 
-Exports contain `transcript.md`, optional `attachments/`, and `export-report.json`. Failed recovery produces an `_INCOMPLETE` ZIP and warning; intentional attachment exclusion does not count as failure. Original uploads and generated files use stable identities rather than filenames. Binary chunks are staged temporarily in IndexedDB, and the runner downloads a Blob-backed ZIP without final base64 conversion.
+**Switching.** `background/accounts.js` first saves the current login under the account it really belongs to, then swaps the cookies and brings the open Claude tabs to a page the new account can show. It never calls Claude's logout, which would end saved sessions.
 
-## Validation by change
+**Starting fast.** `ui/early.js` is a small classic script that applies the theme and starts the first storage read before any module has loaded. Pages preload exactly the modules and fonts they need for the first picture; `npm run check` fails when that list is out of date. Other views load on demand.
 
-For JavaScript changes, run syntax checks and the relevant Node tests:
+**Motion.** Everything that moves uses transforms, so it stays smooth while a page is being built. `slider()` in `ui/controls.js` puts the mark under one of several equal places: a window over a second set of the labels, so each letter changes its color at the edge. `glide()` in `ui/dom.js` runs a change and lets what it moved slide there; `appear()`, `slide()` and `unroll()` bring in what is new. They do nothing when the system asks for less motion, and `ui/theme.css` turns off transitions the same way.
 
-```sh
-npm run check
-node --test tests/regressions.test.mjs
-```
+**Exports.** See [export development](export-development.md) before changing readers, file routes, chunk transfer or completeness rules.
 
-`npm test` runs all `tests/*.test.mjs`, including real crypto and a 1,000-export uniqueness test that can take several minutes. For a focused backup iteration, run the suite without that expensive case:
+**AI services and alerts.** `core/providers.js` and `core/channels.js` describe them; adding one is usually one entry. The worker asks for access to a service's address when it is connected and gives it back when it is disconnected. Chat text is passed as data with a fixed instruction not to follow what it says.
+
+Functions passed to `chrome.scripting.executeScript` are serialized, so they must work without imports or outer variables.
+
+## Checks
 
 ```sh
-node --test --test-skip-pattern="1000 actual" tests/backup.test.mjs tests/regressions.test.mjs tests/vectors.test.mjs
+npm run check        # every script parses, imports resolve, preload lists are exact, nothing forbidden
+npm test             # all unit tests; the 1,000-backup uniqueness test takes a few minutes on slow computers
 ```
 
-Run the full suite for crypto/randomness changes affecting the skipped case. `npm run benchmark` measures actual KDF work; a fast workstation result does not establish low-end performance. Keep v1 fixtures tied to `tests/legacy-original.mjs`; regeneration is intentional compatibility work, not routine setup.
-
-For export changes, run `npm run test:export` and `node --test tests/regressions.test.mjs`, then the DOM/installed Brave/Firefox checks and live Brave workflow described in [export development](export-development.md). Synthetic fixtures cannot establish live Claude compatibility. Keep validation status current as evidence is collected.
-
-For installed backup/popup/runtime checks:
+Run one file with `node --test tests/usage.test.mjs`. For browser tests, set `PLAYWRIGHT_MODULE` (folder of an installed Playwright) for Chromium and Brave, and `CHROMIUM_BINARY`, `BRAVE_BINARY` or `FIREFOX_BINARY` if a browser is not found:
 
 ```sh
-python package.py
-npm run test:installed:chrome
-npm run test:installed:firefox
+node tests/installed.mjs                     # every case in every browser found
+node tests/installed.mjs firefox backup      # one browser, cases with "backup" in their name
+node tests/installed.mjs --report out.json   # also writes what was run
 ```
 
-Chrome uses `PLAYWRIGHT_MODULE` and optional `CHROMIUM_BINARY`. Firefox uses built-in WebDriver BiDi and optional `FIREFOX_BINARY` (default is a Windows path). Both create isolated profiles and write `docs/security/installed-*-results.json`; inspect evidence diffs. `tests/run-browsers.py` is a separate Windows-oriented loopback crypto harness; inspect its CLI/browser assumptions before running.
+Each case builds the packages into a temporary folder and gets its own browser profile and a pretend claude.ai. Your own browser profile and accounts are not used. A missing browser is an unmet prerequisite, not a pass. Do not run the unit tests at the same time; the backup cases then become slow enough to time out.
 
-There is no root linter, type checker, bundler, or npm build script. A missing browser/runtime is an unmet prerequisite, not a passing check. Existing reports are dated evidence: `docs/security/browser-results.json` records an earlier unsuccessful attempt; `browser-results-verified.json` records the later verified run.
+| Change | Also run |
+| --- | --- |
+| Accounts, cookies, usage | `installed.mjs accounts`, `dashboard` |
+| Backups | `backup*.test.mjs`, `vectors.test.mjs`, `installed.mjs backup` |
+| Exports | `export-*.test.mjs`, `installed.mjs export`, and a live check |
+| Handoffs, AI services, alerts | `ai.test.mjs`, `providers.test.mjs`, `installed.mjs handoff` |
+| Storage or settings | `store.test.mjs`, `installed.mjs update` |
 
-## Building packages
+`tests/fixtures/releases/` holds one backup file of every release, made by that release's own code. They must stay readable; never regenerate them. A pretend claude.ai cannot prove that the real one still answers the same way.
 
-`python package.py` copies current `extension/` into `dist/chrome/` and `dist/firefox/`, transforms manifests per browser, and creates three versioned ZIPs (Chrome, Firefox and Chrome-equivalent default). Chromium uses a module service worker; Firefox uses module background scripts. The source manifest carries both declarations. The packager validates the description's 132-character limit.
+## Packages
 
-Browser output directories are replaced on rebuild. Load Chromium's directory in `chrome://extensions` or `brave://extensions`; load `dist/firefox/manifest.json` through Firefox's temporary add-on workflow.
+`python package.py` copies `extension/` to `dist/chrome/` and `dist/firefox/`, adapts the manifest for each browser and writes three ZIPs (Chrome, Firefox, and a copy of the Chrome one under the default name). The same source gives byte-identical ZIPs. Chromium runs the worker as a module service worker, Firefox as module background scripts; Firefox gets a sidebar instead of a side panel. `--out` chooses another folder.
 
-The source manifest is 1.3.2, the current published baseline. The exporter passed the focused, installed-browser and live acceptance checks recorded in [export development](export-development.md). Local builds and passing checks do not publish packages.
+Load `dist/chrome/` in `chrome://extensions` or `brave://extensions`, and `dist/firefox/manifest.json` as a temporary add-on in Firefox.
 
-## Release preparation in a maintainer checkout
+## Releases
 
-`scripts/package.py` builds from `extension/` and refreshes separate Chrome/Firefox store kits; it does not synchronize `src/`. Stable kits live under `store-assets/v{manifest-version}/chrome/` and `firefox/`. Preserve historical published artifacts.
+1. Set the version in `extension/manifest.json` and describe it in `CHANGELOG.md` under `## [vX.Y.Z] - date`.
+2. Run the checks above, then `python package.py`, `python tests/release_policy.py`, and `python tests/release_policy.py --audit`. The policy keeps private source, scripts, live exports and maintainer notes out of the public repository.
+3. `python tests/release-packages.py` compares the packages with the source, the notes and, in a maintainer checkout, the store kits.
+4. With authorization for this release, publish without force and never move a tag.
 
-`python scripts/publish_release.py --prepare` is local-only: it audits prospective public files, builds kits, and extracts notes. It creates no commits, tags, pushes or releases. The shared policy in `tests/release_policy.py` explicitly allows the contributor entry points and development/export guides, while keeping private source, scripts, live exports and maintainer notes excluded. The audit includes non-ignored untracked files and skips deliberate deletions. Run `python tests/release_policy.py` and its `--audit` mode when changing publication paths.
+The workflow runs on pushes to `main`, on `v*` tags and by hand. It checks the policy and the syntax, runs the unit tests and builds. Only a tag that matches the manifest version publishes a release, with five attachments: three ZIPs, `CHANGELOG.md` and `RELEASE_NOTES.md`. Browser tests are not part of it.
 
-`python tests/release-packages.py` checks ZIPs against current source and private store copies, current release-note/changelog content, listing policy, five correctly sized screenshots per browser and both upload kits. It requires the official preparer and writes `docs/security/release-package-results.json`; the root packager alone does not create every prerequisite. Text comparisons normalize Windows line endings where appropriate.
-
-The release workflow builds on pushes to `main`, `v*` tags and manual dispatch. Only matching `v{manifest-version}` tags publish; main/manual runs build. It runs the public path-policy checks and ordinary packager with `prerelease: false`. It does not run Node/browser checks. Before an authorized release, validate separately and verify all five attachments: three ZIPs, `CHANGELOG.md`, and `RELEASE_NOTES.md`.
-
-Update this guide when changing prerequisites, public-file policy, runtime ownership or build identity. Update `CHANGELOG.md` for user-visible changes and the backup specification when its protocol changes. Maintainer handoffs belong in ignored `MEMORY.md` and future work in ignored `ROADMAP.md`.
+Update this guide when prerequisites, file policy, runtime ownership or the build change, and the backup specification when its protocol changes.

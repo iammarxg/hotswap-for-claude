@@ -31,8 +31,8 @@ def audit_public_tree(root):
 class ReleasePolicyTests(unittest.TestCase):
     def test_contributor_docs_and_runtime_are_public(self):
         for name in ['AGENTS.md', 'CLAUDE.md', 'docs/development.md', 'docs/export-development.md',
-                     'docs/security/release-validation-v1.3.2.md', 'extension/export-reader.js',
-                     'tests/export-data.test.mjs', '.github/workflows/release.yml']:
+                     'docs/security/release-validation-v2.0.0.md', 'extension/export/reader.js',
+                     'tests/export-data.test.mjs', 'tests/installed/export.mjs', '.github/workflows/release.yml']:
             with self.subTest(name=name):
                 self.assertTrue(is_public_path(name))
 

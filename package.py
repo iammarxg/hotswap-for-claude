@@ -1,113 +1,82 @@
-import os
+"""Builds the Chromium and Firefox packages from extension/.
+
+    python package.py              folders and ZIP files in dist/
+    python package.py --out DIR    the same somewhere else, for example for a test
+"""
+import argparse
+import copy
 import json
+from pathlib import Path
 import shutil
 import zipfile
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-EXTENSION_DIR = os.path.join(SCRIPT_DIR, "extension") if os.path.exists(os.path.join(SCRIPT_DIR, "extension")) else SCRIPT_DIR
-DIST_DIR = os.path.join(SCRIPT_DIR, "dist")
+ROOT = Path(__file__).resolve().parent
+SOURCE = ROOT / 'extension'
+FIREFOX_ID = 'hotswap-for-claude@extension'
+# Entries only one browser knows. The source manifest carries both, so the
+# folder itself loads in either while developing.
+CHROMIUM_ONLY = ('minimum_chrome_version', 'side_panel')
+
 
 def load_manifest():
-    manifest_path = os.path.join(EXTENSION_DIR, "manifest.json")
-    if not os.path.exists(manifest_path):
-        raise FileNotFoundError(f"Missing manifest.json at {manifest_path}")
-    with open(manifest_path, "r", encoding="utf-8") as f:
-        manifest = json.load(f)
-    desc = manifest.get("description", "")
-    if len(desc) > 132:
-        raise ValueError(f"Manifest description too long: {len(desc)} chars (max 132 for Chrome Web Store):\n'{desc}'")
+    manifest = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'))
+    description = manifest['description']
+    if len(description) > 132:
+        raise SystemExit(f'The description has {len(description)} characters. The Chrome Web Store allows 132.')
     return manifest
 
-def create_zip(source_dir, output_zip_path):
-    os.makedirs(os.path.dirname(output_zip_path), exist_ok=True)
-    with zipfile.ZipFile(output_zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-        for root, _, files in os.walk(source_dir):
-            for file in sorted(files):
-                file_path = os.path.join(root, file)
-                rel_path = os.path.relpath(file_path, source_dir)
-                zipf.write(file_path, arcname=rel_path)
-    print(f"  [+] Created archive: {output_zip_path} ({os.path.getsize(output_zip_path):,} bytes)")
 
-def build_chrome(manifest):
-    print("Building Chrome production variant...")
-    chrome_dist = os.path.join(DIST_DIR, "chrome")
-    shutil.rmtree(chrome_dist, ignore_errors=True)
-    shutil.copytree(EXTENSION_DIR, chrome_dist)
+def chromium_manifest(source):
+    manifest = copy.deepcopy(source)
+    manifest['background'] = {'service_worker': 'background.js', 'type': 'module'}
+    return manifest
 
-    # The source manifest carries both MV3 background declarations so the
-    # unpacked extension works in Chromium and Firefox. Keep production
-    # archives browser-specific and free of ignored manifest keys.
-    chrome_manifest = json.loads(json.dumps(manifest))
-    chrome_manifest["background"] = {
-        "service_worker": "background.js",
-        "type": "module"
+
+def firefox_manifest(source):
+    manifest = {key: value for key, value in copy.deepcopy(source).items() if key not in CHROMIUM_ONLY}
+    manifest['permissions'].remove('sidePanel')
+    manifest['background'] = {'scripts': ['background.js'], 'type': 'module'}
+    # Firefox closes a popup when a file is picked. The sidebar shows the same page and stays.
+    manifest['sidebar_action'] = {
+        'default_panel': source['side_panel']['default_path'], 'default_title': source['name'],
+        'default_icon': source['action']['default_icon'], 'open_at_install': False,
     }
+    manifest['browser_specific_settings'] = {'gecko': {
+        'id': FIREFOX_ID, 'strict_min_version': '142.0', 'data_collection_permissions': {'required': ['none']},
+    }}
+    return manifest
 
-    with open(os.path.join(chrome_dist, "manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(chrome_manifest, f, indent=2)
-    
-    if os.path.exists(os.path.join(SCRIPT_DIR, "LICENSE")):
-        shutil.copy2(os.path.join(SCRIPT_DIR, "LICENSE"), os.path.join(chrome_dist, "LICENSE"))
-        
-    version = manifest.get("version", "1.0.1")
-    zip_path = os.path.join(DIST_DIR, f"hotswap-for-claude-chrome-v{version}.zip")
-    create_zip(chrome_dist, zip_path)
-    return zip_path
 
-def build_firefox(manifest):
-    print("Building Firefox production variant...")
-    firefox_dist = os.path.join(DIST_DIR, "firefox")
-    shutil.rmtree(firefox_dist, ignore_errors=True)
-    shutil.copytree(EXTENSION_DIR, firefox_dist)
-    
-    if os.path.exists(os.path.join(SCRIPT_DIR, "LICENSE")):
-        shutil.copy2(os.path.join(SCRIPT_DIR, "LICENSE"), os.path.join(firefox_dist, "LICENSE"))
-    
-    firefox_manifest = json.loads(json.dumps(manifest))
-    firefox_manifest["browser_specific_settings"] = {
-        "gecko": {
-            "id": "hotswap-for-claude@extension",
-            "strict_min_version": "142.0",
-            "data_collection_permissions": {
-                "required": ["none"]
-            }
-        }
-    }
-    firefox_manifest["background"] = {
-        "scripts": ["background.js"],
-        # background.js imports the exporter and ZIP builder. Without module
-        # mode Firefox rejects the first import, so the popup has no receiver.
-        "type": "module"
-    }
-    
-    with open(os.path.join(firefox_dist, "manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(firefox_manifest, f, indent=2)
-        
-    version = manifest.get("version", "1.0.1")
-    zip_path = os.path.join(DIST_DIR, f"hotswap-for-claude-firefox-v{version}.zip")
-    create_zip(firefox_dist, zip_path)
-    return zip_path
+def write_zip(folder, target):
+    """The same files always give the same archive."""
+    with zipfile.ZipFile(target, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for path in sorted(folder.rglob('*')):
+            if path.is_file():
+                entry = zipfile.ZipInfo(path.relative_to(folder).as_posix(), (2026, 1, 1, 0, 0, 0))
+                entry.compress_type = zipfile.ZIP_DEFLATED
+                entry.external_attr = 0o644 << 16
+                archive.writestr(entry, path.read_bytes())
 
-def main():
-    print("========================================")
-    print(" HotSwap for Claude — Automated Packager")
-    print("========================================")
-    manifest = load_manifest()
-    version = manifest.get("version", "1.0.1")
-    print(f"Target Version: v{version}")
-    
-    chrome_zip = build_chrome(manifest)
-    firefox_zip = build_firefox(manifest)
-    
-    default_zip = os.path.join(DIST_DIR, f"hotswap-for-claude-v{version}.zip")
-    shutil.copy2(chrome_zip, default_zip)
-    
-    print("\nPackage Build Summary:")
-    print(f"  Chrome Dist:    {os.path.join(DIST_DIR, 'chrome')}")
-    print(f"  Firefox Dist:   {os.path.join(DIST_DIR, 'firefox')}")
-    print(f"  Chrome Zip:     {chrome_zip}")
-    print(f"  Firefox Zip:    {firefox_zip}")
-    print("Packaging complete!\n")
 
-if __name__ == "__main__":
-    main()
+def build(out):
+    source = load_manifest()
+    version = source['version']
+    out.mkdir(parents=True, exist_ok=True)
+    for browser, manifest in (('chrome', chromium_manifest(source)), ('firefox', firefox_manifest(source))):
+        folder = out / browser
+        shutil.rmtree(folder, ignore_errors=True)
+        shutil.copytree(SOURCE, folder)
+        shutil.copy2(ROOT / 'LICENSE', folder / 'LICENSE')
+        (folder / 'manifest.json').write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')
+        target = out / f'hotswap-for-claude-{browser}-v{version}.zip'
+        write_zip(folder, target)
+        print(f'{target.name}: {target.stat().st_size:,} bytes')
+    # The plain name has always been the Chromium package.
+    shutil.copy2(out / f'hotswap-for-claude-chrome-v{version}.zip', out / f'hotswap-for-claude-v{version}.zip')
+    return version
+
+
+if __name__ == '__main__':
+    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument('--out', type=Path, default=ROOT / 'dist')
+    print(f'Built v{build(options.parse_args().out.resolve())}')

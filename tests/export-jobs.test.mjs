@@ -1,82 +1,131 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createExportJobs } from '../extension/export-jobs.js';
+import { person, until, uuid } from './support/browser.mjs';
+import { startWorker } from './support/worker.mjs';
 
-function fixture(initialOrg='org') {
-  let handler,removed,connect,org=initialOrg,execute=async()=>({released:true});
-  const data={},calls=[],cancelled=[];
-  const tabs=new Map([[1,{id:1,url:'https://claude.ai/chat/chat'}]]);
-  const runtime={id:'fixture',getURL:path=>`chrome-extension://fixture/${path}`,onMessage:{addListener:fn=>{handler=fn;}},onConnect:{addListener:fn=>{connect=fn;}},sendMessage:async()=>({})};
-  globalThis.chrome={runtime,storage:{local:{get:async key=>structuredClone({[key]:data[key]}),set:async update=>{Object.assign(data,structuredClone(update));}}},tabs:{query:async()=>[tabs.get(1)],get:async id=>{if(!tabs.has(id))throw new Error('missing');return tabs.get(id);},create:async options=>{const tab={id:2,url:options.url};tabs.set(2,tab);return tab;},onRemoved:{addListener:fn=>{removed=fn;}}},scripting:{executeScript:async input=>{calls.push(input);return [{result:await execute(input.args[0])}];}},downloads:{search:async({id})=>[{id,url:'https://example.test/unrelated.pdf'}],cancel:async id=>cancelled.push(id)}};
-  const jobs=createExportJobs({getOrgId:async()=>org});
-  const popup={id:'fixture',url:runtime.getURL('popup.html')};
-  const source={id:'fixture',url:'https://claude.ai/chat/chat',tab:{id:1}};
-  const runner=id=>({id:'fixture',url:runtime.getURL(`export-runner.html#${id}`),tab:{id:2}});
-  const request=(type,args={},sender=popup)=>new Promise(resolve=>handler({type:`HOTSWAP_EXPORT_${type}`,...args},sender,resolve));
-  return {jobs,data,tabs,calls,cancelled,popup,source,runner,request,setOrg:value=>{org=value;},setExecute:fn=>{execute=fn;},remove:async id=>{tabs.delete(id);await removed(id);},connect:port=>connect(port)};
+const ann = person(1), ben = person(2), CHAT = uuid(900);
+const ok = async promise => { const reply = await promise; assert.equal(reply.ok, true, reply.error); return reply.data; };
+
+async function start({ format = 'zip', running = true } = {}) {
+  const browser = await startWorker({ people: [ann, ben], signedIn: ann, saved: [ann, ben], active: 'saved-1' });
+  const source = browser.addTab(`https://claude.ai/chat/${CHAT}`, { active: true });
+  browser.run = async () => ({ released: true });
+  if (!running) return { browser, source };
+  const { id } = await ok(browser.ask('export.start', { format })), tab = browser.tabs.find(item => item.url.includes('export-runner.html'));
+  const runner = { url: tab.url, tab: { id: tab.id } };
+  return { browser, source, id, tab, runner, send: (action, args = {}, sender = runner) => browser.ask(`export.${action}`, { jobId: id, ...args }, sender) };
 }
+const job = browser => browser.session.exportJob;
 
-test('only the registered runner can relay page reads, and source/account identity is enforced',async()=>{
-  const f=fixture(),job=await f.jobs.start();
-  for(const sender of [f.source,{...f.runner(job.jobId),tab:{id:99}},{...f.runner(job.jobId),url:'chrome-extension://fixture/other.html'},{...f.runner(job.jobId),id:'other'}]) {
-    assert.equal((await f.request('PAGE',{jobId:job.jobId,action:'snapshot'},sender)).ok,false);
-  }
-  assert.equal(f.calls.length,0);
-  f.setOrg('different');
-  assert.equal((await f.request('PAGE',{jobId:job.jobId,action:'snapshot'},f.runner(job.jobId))).error,'SOURCE_ACCOUNT_CHANGED');
-  f.setOrg('org');f.tabs.get(1).url='https://claude.ai/chat/other';
-  assert.equal((await f.request('PAGE',{jobId:job.jobId,action:'snapshot'},f.runner(job.jobId))).error,'SOURCE_NAVIGATED');
-  assert.equal(f.calls.length,0);
+test('only the tab opened for a job can read for it, and only from the same chat and account', async () => {
+  const { browser, source, id, tab, runner, send } = await start();
+  assert.equal(tab.url, `${browser.root}export-runner.html#${id}`);
+  for (const sender of [{ ...runner, tab: { id: 99 } }, { ...runner, tab: undefined }]) assert.equal((await send('page', { action: 'snapshot' }, sender)).ok, false);
+  assert.equal((await browser.ask('export.page', { jobId: 'other', action: 'snapshot' }, runner)).ok, false);
+  assert.equal((await send('page', { action: 'eval' })).ok, false);
+  assert.equal(browser.scripts.length, 0);
+  source.url = `https://claude.ai/chat/${uuid(901)}`;
+  assert.equal((await send('page', { action: 'snapshot' })).error, 'SOURCE_NAVIGATED');
+  source.url = `https://claude.ai/chat/${CHAT}`;
+  browser.signIn(ben);
+  assert.equal((await send('page', { action: 'snapshot' })).error, 'SOURCE_ACCOUNT_CHANGED');
+  assert.equal(browser.scripts.length, 0);
+  browser.signIn(ann);
+  await ok(send('page', { action: 'snapshot' }));
+  assert.deepEqual(browser.scripts[0].args[0], { action: 'snapshot', offset: undefined, url: undefined, jobId: id, chatId: CHAT, orgId: ann.org });
 });
-test('session work serializes before export and refreshes defer until cancellation',async()=>{
-  const f=fixture(),order=[];
-  let release;
-  const first=f.jobs.withSession(async()=>{order.push('refresh');await new Promise(resolve=>{release=resolve;});order.push('restored');});
-  const start=f.jobs.start().then(value=>{order.push('export');return value;});
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(order,['refresh']);release();await first;await start;
-  assert.deepEqual(order,['refresh','restored','export']);
-  await assert.rejects(()=>f.jobs.withSession(async()=>order.push('wrong swap')),/deferred/);
-  await f.jobs.cancel();
-  await f.jobs.withSession(async()=>order.push('refresh after cancel'));
-  assert.equal(order.at(-1),'refresh after cancel');
+
+test('a problem in the page keeps its reason', async () => {
+  const { browser, send } = await start();
+  browser.run = async () => ({ failed: 'HTTP_404' });
+  assert.equal((await send('page', { action: 'fileStart', url: 'https://claude.ai/api/x' })).error, 'HTTP_404');
+  browser.run = async () => null;
+  assert.equal((await send('page', { action: 'ping' })).error, 'READER_DID_NOT_ANSWER');
 });
-test('a late snapshot response cannot resurrect a cancelled export',async()=>{
-  const f=fixture(null),job=await f.jobs.start();
-  let replySnapshot,entered;
-  const started=new Promise(resolve=>{entered=resolve;});
-  f.setExecute(async options=>{if(options.action==='snapshot'){entered();return new Promise(resolve=>{replySnapshot=resolve;});}return {released:true};});
-  const reading=f.request('PAGE',{jobId:job.jobId,action:'snapshot'},f.runner(job.jobId));
-  await started;await f.jobs.cancel();
-  replySnapshot({source:'api',orgId:'org',length:10});
+
+test('one export at a time; switching asks first and then ends it cleanly', async () => {
+  const { browser, tab } = await start();
+  assert.equal((await browser.ask('export.start', { format: 'zip' })).code, 'export-running');
+  assert.equal((await browser.ask('accounts.switch', { id: 'saved-2' })).code, 'export-running');
+  assert.equal(browser.live(), ann.session);
+  await ok(browser.ask('accounts.switch', { id: 'saved-2', stopExport: true }));
+  assert.equal(browser.live(), ben.session);
+  assert.equal(job(browser).status, 'cancelled');
+  assert.ok(!browser.tabs.some(item => item.id === tab.id), 'its tab is closed');
+  assert.equal(browser.scripts[0].args[0].action, 'cancel', 'reads in the page ended before the switch');
+});
+
+test('stopping an export and giving up an unsaved account are separate answers', async () => {
+  const { browser } = await start(), stranger = person(7);
+  browser.people.push(stranger);
+  browser.signIn(stranger);
+  assert.equal((await browser.ask('accounts.switch', { id: 'saved-2', force: true })).code, 'export-running');
+  const refused = await browser.ask('accounts.switch', { id: 'saved-2', stopExport: true });
+  assert.equal(refused.code, 'unsaved');
+  assert.equal(browser.live(), stranger.session, 'the account nobody saved is still signed in');
+  await ok(browser.ask('accounts.switch', { id: 'saved-2', saveUnsaved: true }));
+  assert.equal(browser.live(), ben.session);
+});
+
+test('background reads do not disturb a running export', async () => {
+  const { browser } = await start(), before = JSON.stringify([...browser.jar]);
+  assert.equal((await ok(browser.ask('accounts.refresh'))).refreshed, 2);
+  assert.equal(JSON.stringify([...browser.jar]), before);
+  assert.equal(job(browser).status, 'starting');
+});
+
+test('a late answer cannot bring a cancelled export back', async () => {
+  const { browser, send } = await start();
+  let answer;
+  browser.run = async ({ args: [{ action }] }) => action === 'snapshot' ? new Promise(resolve => { answer = resolve; }) : { released: true };
+  const reading = send('page', { action: 'snapshot' });
+  await until(() => answer);
+  await ok(browser.ask('export.cancel'));
+  answer({ source: 'api', orgId: ann.org, length: 10 });
   await reading;
-  assert.equal(f.data.hotswapExportJobV2.status,'cancelled');
-});
-test('an unrelated download cannot become owned by the export',async()=>{
-  const f=fixture(),job=await f.jobs.start();
-  assert.equal((await f.request('DOWNLOAD',{jobId:job.jobId,downloadId:42},f.runner(job.jobId))).ok,false);
-  assert.equal(f.data.hotswapExportJobV2.downloadId,undefined);
-  await f.jobs.cancel();
-  assert.deepEqual(f.cancelled,[]);
-});
-test('page scripts cannot cancel exports or subscribe as the popup',async()=>{
-  const f=fixture(),job=await f.jobs.start();
-  assert.equal((await f.request('CANCEL',{jobId:job.jobId},f.source)).ok,false);
-  assert.equal(f.data.hotswapExportJobV2.status,'starting');
-  let disconnected=false;
-  f.connect({name:'export-chat',sender:f.source,disconnect:()=>{disconnected=true;}});
-  assert.equal(disconnected,true);
-});
-test('closing the registered runner cancels only its job',async()=>{
-  const f=fixture();await f.jobs.start();
-  await f.remove(2);
-  assert.equal(f.data.hotswapExportJobV2.status,'cancelled');
+  assert.equal(job(browser).status, 'cancelled');
+  assert.equal((await send('finish', { status: 'complete' })).ok, false);
+  assert.equal((await send('page', { action: 'release' })).ok, true, 'cleaning up stays possible');
+  assert.equal(job(browser).status, 'cancelled');
 });
 
-test('summary capture verifies the source and releases the reader on a changed branch',async()=>{
-  const f=fixture();
-  const text=JSON.stringify({uuid:'chat',name:'Synthetic',current_leaf_message_uuid:'a',chat_messages:[{uuid:'a',parent_message_uuid:'00000000-0000-4000-8000-000000000000',sender:'human',content:[{type:'text',text:'original'}]}]});
-  f.setExecute(async args=>({snapshot:{source:'api',orgId:'org',length:text.length},textChunk:{offset:0,text},textAck:{acknowledged:true},verify:{unchanged:false},release:{released:true}}[args.action]));
-  await assert.rejects(()=>f.jobs.readForSummary(f.tabs.get(1)),/changed during capture/);
-  assert.equal(f.calls.at(-1).args[0].action,'release');
+test('only the export\'s own download can be tied to it', async () => {
+  const { browser, send } = await start();
+  browser.downloads.push({ id: 42, url: 'https://example.test/unrelated.pdf' }, { id: 43, url: `blob:${browser.root}x`, byExtensionId: 'other' }, { id: 44, url: `blob:${browser.root}x`, byExtensionId: browser.id });
+  for (const downloadId of [42, 43, 99, 'x']) assert.equal((await send('download', { downloadId })).ok, false);
+  await ok(send('download', { downloadId: 44 }));
+  await ok(send('finish', { status: 'complete', info: { title: 'T', messages: 2, filesSaved: 1, filesFailed: 0, secret: 'x' } }));
+  assert.deepEqual([job(browser).status, job(browser).info], ['complete', { title: 'T', messages: 2, filesSaved: 1, filesFailed: 0 }]);
+  await until(() => browser.local.lastExport);
+  assert.equal(browser.local.lastExport.downloadId, 44);
+  await ok(browser.ask('export.show'));
+  assert.equal(browser.shown, 44);
+});
+
+test('closing tabs: the runner cancels, the chat only marks what was read', async () => {
+  const { browser, source, tab } = await start();
+  await chrome.tabs.remove(source.id);
+  await until(() => /chat tab was closed/.test(job(browser).progress.text));
+  assert.equal(job(browser).status, 'starting');
+  await chrome.tabs.remove(tab.id);
+  await until(() => job(browser).status === 'cancelled');
+});
+
+test('a job whose tab is gone after a crash is cleared, a fresh one is left alone', async () => {
+  const { browser, tab } = await start();
+  browser.tabs = browser.tabs.filter(item => item.id !== tab.id);
+  const { exportsJobs } = await browser.load('background/exports.js');
+  await exportsJobs.recover();
+  assert.equal(job(browser).status, 'starting');
+  job(browser).createdAt -= 60000;
+  await exportsJobs.recover();
+  assert.equal(job(browser).status, 'cancelled');
+});
+
+test('an export needs an open chat and a known format', async () => {
+  const { browser, source } = await start({ running: false });
+  assert.equal((await browser.ask('export.start', { format: 'exe' })).code, 'format');
+  source.url = 'https://claude.ai/new';
+  assert.equal((await browser.ask('export.start', { format: 'zip' })).code, 'no-chat');
+  assert.equal((await browser.ask('export.show')).code, 'missing');
 });
