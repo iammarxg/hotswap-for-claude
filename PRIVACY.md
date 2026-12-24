@@ -1,6 +1,6 @@
 # Privacy
 
-What stays in your browser, what leaves it, and when. Updated December 24, 2026, for HotSwap for Claude 2.0.1.
+What stays in your browser, what leaves it, and when. Updated December 24, 2026.
 
 **In short:** HotSwap has no server. We do not collect, see or sell your data, and there is no analytics and no tracking. Your accounts stay in your browser. Something leaves it only for Claude itself, and for services you connect yourself.
 
@@ -34,6 +34,14 @@ An alert to ntfy, Telegram, Discord, Slack or your own webhook holds the name yo
 
 Encryption on your computer protects against accidents. It does not protect against someone who controls your browser profile or your device. The [threat model](docs/security/threat-model.md) explains the details.
 
+## Website and support form
+
+The website [hotswap.jeddah.dev](https://hotswap.jeddah.dev) has no advertising, no visitor statistics and no tracking. Cloudflare hosts it and processes each visit under its [privacy policy](https://www.cloudflare.com/privacypolicy/). The colors you choose are kept in your browser. The live demo runs there too, with made-up accounts, and sends nothing.
+
+The support form sends your message, its topic, your e-mail address and, if you give it, your name. Cloudflare Turnstile checks that a person is writing; it loads when you come close to the form. [Resend](https://resend.com/legal/privacy-policy) then delivers the message to our inbox. We use your address only to reply.
+
+The website does not store messages. They stay with the e-mail service and in our inbox for as long as your request needs, and both services keep their own delivery records. Write to us if you want a message deleted. The form reads nothing from the extension: no accounts, sign-ins, keys or chats.
+
 ## Contact
 
-Write to [support@jeddah.dev](mailto:support@jeddah.dev) or open an [issue](https://github.com/iammarxg/hotswap-for-claude/issues). Please never send sign-ins, keys or private chats. How the support form of the website works is explained on [hotswap.jeddah.dev/privacy](https://hotswap.jeddah.dev/privacy#support-data).
+Write to [support@jeddah.dev](mailto:support@jeddah.dev) or open an [issue](https://github.com/iammarxg/hotswap-for-claude/issues). Please never send sign-ins, keys or private chats. This text is kept [on GitHub](https://github.com/iammarxg/hotswap-for-claude/commits/main/PRIVACY.md), where you can see every change, and the website always shows its current version.
