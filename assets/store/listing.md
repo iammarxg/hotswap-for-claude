@@ -6,8 +6,8 @@ All your Claude accounts, limits and chats in one place.
 - See session, weekly and model limits of every account, with reset times, a forecast and your usage over time. Open Claude tabs are never disturbed.
 - Find any chat in any account. Read, copy or save it without switching.
 - Export the open chat as a ZIP with all files, or as Markdown, web page, JSON or text. If something could not be read, HotSwap tells you.
-- Hand your work over: an AI service of your choice sums up the chat, then you continue in another account. Works with Gemini, Claude API, OpenAI, OpenRouter, Groq, Mistral, DeepSeek, xAI, Together AI, Cerebras, Fireworks AI, Cohere, other OpenAI-compatible services, and Ollama or LM Studio on your own computer. You need your own key.
-- Get alerts on your desktop, or through ntfy, Telegram, Discord, Slack or a webhook, when a limit is reached or renews.
+- Hand your work over: an AI service you choose, or a model on your own computer, sums up the chat. Then you continue in another account. Online services need a key of your own.
+- Get told on your desktop, on your phone or in a team chat when a limit is reached or renews.
 - Back up all accounts in one file, encrypted with your password.
 - Dark, light or system. Black and white, or warm colors.
 

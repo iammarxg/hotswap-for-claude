@@ -91,7 +91,7 @@ After the release exists, `stores.yml` hands exactly those ZIPs to the stores wi
 | --- | --- | --- |
 | Package and request for review | automatic | automatic |
 | Release notes | the store has none | automatic, everything since the version in the store |
-| Text and pictures | by hand in the developer dashboard, Google has no interface for them | automatic from `assets/store/` when they changed |
+| Text and pictures | by hand in the developer dashboard, Google has no interface for them. No long lists of service names: they count as keyword spam | automatic from `assets/store/` when they changed |
 | Reasons for new permissions | by hand, before the tag; without them Google refuses the version | `assets/store/reviewers.md` |
 | Access | a Google service account that only jobs of this repository in the environment `stores` can use; no key exists | an API key in the secrets of the environment `stores` |
 

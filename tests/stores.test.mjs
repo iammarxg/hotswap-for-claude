@@ -31,26 +31,35 @@ test('release notes hold everything since the version people have', () => {
   assert.throws(() => notesSince(CHANGELOG, '9.9.9', '2.0.0'), /says nothing/);
 });
 
-const mozilla = (state = {}) => net(({ method, path }, calls) => {
-  const route = path.replace('/api/v5/', '').replace('addons/addon/hotswap-for-claude@extension/', '');
-  if (method === 'GET' && route === '') return [200, { current_version: { version: '1.3.2' }, summary: { 'en-US': state.summary || 'Old' }, description: { 'en-US': state.description || 'Old' }, previews: [{ id: 1 }, { id: 2 }] }];
+// Like the real one, it forgets a caption that comes before a picture is shrunk.
+const mozilla = (state = {}) => net(({ method, path, body }, calls) => {
+  const route = path.replace('/api/v5/', '').replace('addons/addon/hotswap-for-claude@extension/', ''), shots = state.shots ||= [1, 2].map(id => ({ id, position: id - 1, image_size: [2400, 1800], caption: state.has ? { 'en-US': `Picture ${id === 1 ? 'one' : 'two'}` } : null }));
+  if (method === 'GET' && route === '') {
+    const answer = structuredClone({ current_version: { version: '1.3.2' }, summary: { 'en-US': state.summary || 'Old' }, description: { 'en-US': state.description || 'Old' }, previews: shots });
+    for (const shot of shots) if (!shot.image_size.length) Object.assign(shot, { image_size: [2400, 1800], caption: null });
+    return [200, answer];
+  }
+  const shot = shots.find(item => route === `previews/${item.id}/`);
+  if (shot && method === 'PATCH') Object.assign(shot, body);
+  if (shot && method === 'DELETE') shots.splice(shots.indexOf(shot), 1);
   if (method === 'GET' && route.startsWith('versions/v')) return state.has ? [200, { file: { status: 'public' } }] : [404, { detail: 'Not found.' }];
   if (route === 'addons/upload/') return [201, { uuid: 'u1' }];
   if (route === 'addons/upload/u1/') return calls.filter(call => call.path === path).length < 3 ? [200, { processed: false }] : [200, { processed: true, valid: !state.bad, validation: { messages: state.bad ? [{ type: 'error', message: 'The version is wrong', file: 'manifest.json' }] : [{ type: 'notice', message: 'fine' }] } }];
   if (route === 'versions/') return [201, { file: { status: 'unreviewed' } }];
-  if (route === 'previews/') return state.full && calls.filter(call => call.path === path).length > 1 ? [400, { image: ['Too large'] }] : [201, { id: 10 + calls.length }];
+  if (route === 'previews/') return state.full && calls.filter(call => call.path === path).length > 1 ? [400, { image: ['Too large'] }] : [201, shots[shots.push({ id: 10 + calls.length, position: 0, image_size: [], caption: null }) - 1]];
   return method === 'DELETE' ? [204] : [200, {}];
 });
 const give = (options, to) => firefox({ version: '2.0.1', name: 'package.zip', bytes: Buffer.from('zip'), changelog: CHANGELOG, listing, issuer: 'user:1:2', secret: SECRET, ...options }, to);
 
 test('Firefox gets the package, the notes, the texts and the pictures', async () => {
-  const amo = mozilla();
+  const state = {}, amo = mozilla(state);
   assert.equal(await give({ pictures: true }, amo), 'Firefox Add-ons: 2.0.1 is waiting for Mozilla');
+  assert.deepEqual(state.shots.map(shot => shot.caption['en-US']), ['Picture one', 'Picture two'], 'only the new pictures are left, with their captions');
   const [head, body, sign] = amo.calls[0].headers.authorization.replace('JWT ', '').split('.'), claims = JSON.parse(Buffer.from(body, 'base64url'));
   assert.equal(sign, createHmac('sha256', SECRET).update(`${head}.${body}`).digest('base64url'));
   assert.deepEqual([claims.iss, claims.exp - claims.iat <= 300, new Set(amo.calls.map(call => call.headers.authorization)).size], ['user:1:2', true, amo.calls.length], 'every request gets a token of its own');
   const base = '/api/v5/addons/addon/hotswap-for-claude@extension/', [first, second] = amo.calls.filter(call => call.path === `${base}previews/`).map(call => 10 + amo.calls.indexOf(call) + 1);
-  assert.deepEqual(done(amo.calls), ['POST /api/v5/addons/upload/', `POST ${base}versions/`, `PATCH ${base}`, `POST ${base}previews/`, `PATCH ${base}previews/${first}/`, `POST ${base}previews/`, `PATCH ${base}previews/${second}/`, `DELETE ${base}previews/1/`, `DELETE ${base}previews/2/`, `PATCH ${base}`], 'the old pictures go after the new ones are there');
+  assert.deepEqual(done(amo.calls), ['POST /api/v5/addons/upload/', `POST ${base}versions/`, `PATCH ${base}`, `POST ${base}previews/`, `POST ${base}previews/`, `PATCH ${base}previews/${first}/`, `PATCH ${base}previews/${second}/`, `DELETE ${base}previews/1/`, `DELETE ${base}previews/2/`, `PATCH ${base}`], 'the old pictures go after the new ones are there');
   assert.equal(await amo.calls.at(-1).body.get('icon').text(), 'icon');
   const sent = amo.calls.find(call => call.path === '/api/v5/addons/upload/').body, version = amo.calls.find(call => call.path === `${base}versions/`).body;
   assert.deepEqual([sent.get('channel'), sent.get('upload').name, await sent.get('upload').text()], ['listed', 'package.zip', 'zip']);
@@ -62,6 +71,12 @@ test('Firefox: a second run changes nothing, and a refusal ends the release', as
   const again = mozilla({ has: true, summary: 'New summary', description: 'New description\r\n' });
   assert.equal(await give({}, again), 'Firefox Add-ons: 2.0.1 is public');
   assert.deepEqual(done(again.calls), []);
+  // Captions that went missing are written again, also without new pictures.
+  const bare = { has: true, summary: 'New summary', description: 'New description' }, mend = mozilla(bare);
+  await mend.fetch('https://addons.mozilla.org/api/v5/addons/addon/hotswap-for-claude@extension/');
+  bare.shots[1].caption = null;
+  await give({}, mend);
+  assert.deepEqual([done(mend.calls).length, bare.shots[1].caption], [1, { 'en-US': 'Picture two' }]);
   const bad = mozilla({ bad: true });
   await assert.rejects(give({}, bad), error => /refused the package\.\nerror: The version is wrong manifest\.json/.test(error.message) && !error.message.includes(SECRET));
   assert.deepEqual(done(bad.calls), ['POST /api/v5/addons/upload/'], 'no version is made of it');
@@ -120,6 +135,7 @@ test('a busy store is asked again after the time it names', async () => {
 test('the texts and pictures of the listing are complete and fit the stores', async () => {
   const own = await readListing(fileURLToPath(new URL('../assets/store/', import.meta.url))), manifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
   assert.equal(own.summary, manifest.description, 'Chrome takes the summary from the manifest');
+  for (const line of own.description.split('\n')) assert.ok((line.match(/,/g) || []).length <= 4, `Google rejects long lists of names as keyword spam: ${line}`);
   assert.ok(own.summary.length <= 132 && own.description.length > 500 && own.reviewers.length <= 3000);
   assert.deepEqual([own.pictures.length, own.icon.readUInt32BE(16), own.icon.readUInt32BE(20)], [5, 128, 128]);
   for (const { name, bytes, caption } of own.pictures) { assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [2400, 1800], name); assert.ok(bytes.length < 4e6 && caption.length <= 100); }

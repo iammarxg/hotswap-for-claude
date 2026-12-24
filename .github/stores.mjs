@@ -91,20 +91,31 @@ export async function firefox({ version, name, bytes, changelog, listing, pictur
   const wanted = { summary: listing.summary, description: listing.description }, same = (a, b) => (a || '').replace(/\r/g, '').trim() === b.trim();
   const texts = Object.fromEntries(Object.entries(wanted).filter(([key, text]) => !same(addon[key]?.['en-US'], text)).map(([key, text]) => [key, english(text)]));
   if (Object.keys(texts).length) { await amo(ADDON, { method: 'PATCH', json: texts }); net.log(`Firefox got a new ${Object.keys(texts).join(' and ')}.`); }
+  // The store shrinks new pictures a moment later and forgets a caption it got
+  // before that. So wait for the pictures, write, and read it back.
+  const caption = ids => until(net, async () => {
+    const { previews } = await amo(ADDON), found = ids.map(id => previews.find(item => item.id === id));
+    if (found.some(item => !item?.image_size?.length)) return false;
+    const wrong = found.map((item, index) => [item, listing.pictures[index].caption]).filter(([item, words]) => item.caption?.['en-US'] !== words);
+    for (const [{ id }, words] of wrong) await amo(`${ADDON}previews/${id}/`, { method: 'PATCH', json: { caption: english(words) } });
+    return !wrong.length;
+  }, 'Mozilla keeps the captions');
+  const there = [...addon.previews || []].sort((a, b) => a.position - b.position).map(item => item.id);
+  if (!pictures && there.length === listing.pictures.length) await caption(there);
   if (pictures) {
     const added = [];
     try {
       for (const [index, picture] of listing.pictures.entries()) {
         const { id } = await amo(`${ADDON}previews/`, { method: 'POST', body: form({ image: [new Blob([picture.bytes], { type: 'image/png' }), picture.name], position: String(index) }) });
         added.push(id);
-        await amo(`${ADDON}previews/${id}/`, { method: 'PATCH', json: { caption: english(picture.caption), position: index } });
       }
+      await caption(added);
     } catch (error) {
       // Half a set next to the old one would be worse than the old one alone.
       for (const id of added) await amo(`${ADDON}previews/${id}/`, { method: 'DELETE' }).catch(() => {});
       throw error;
     }
-    for (const { id } of addon.previews || []) await amo(`${ADDON}previews/${id}/`, { method: 'DELETE' }, { missing: true });
+    for (const id of there) await amo(`${ADDON}previews/${id}/`, { method: 'DELETE' }, { missing: true });
     await amo(ADDON, { method: 'PATCH', body: form({ icon: [new Blob([listing.icon], { type: 'image/png' }), 'icon128.png'] }) });
     net.log(`Firefox got the icon and ${added.length} new pictures.`);
   }
