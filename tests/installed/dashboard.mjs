@@ -109,6 +109,8 @@ const wrong = page => page.evaluate(() => {
     document.documentElement.scrollWidth > innerWidth && `${document.documentElement.scrollWidth} px wide on ${innerWidth}`,
     ...shown.filter(node => !(node.innerText?.trim() || node.ariaLabel || node.title || node.placeholder || [...node.labels || []].some(label => label.innerText.trim()))).map(node => `no name: ${node.outerHTML.slice(0, 120)}`),
     ...ids.filter((id, at) => ids.indexOf(id) !== at).map(id => `two elements are called ${id}`),
+    // The page around it hides what sticks out of a card, so the page's own width says nothing.
+    ...[...document.querySelectorAll('main :not(svg, svg *)')].filter(node => node.checkVisibility() && getComputedStyle(node).position === 'static' && getComputedStyle(node.parentNode).overflowX === 'visible').map(node => [node, node.getBoundingClientRect().right - node.parentNode.getBoundingClientRect().right + parseFloat(getComputedStyle(node.parentNode).paddingRight) + Math.min(0, parseFloat(getComputedStyle(node).marginRight))]).filter(([node, by]) => node.offsetWidth && by > 1.5).slice(0, 3).map(([node, by]) => `${node.tagName.toLowerCase()}.${node.className} sticks out by ${Math.round(by)} px`),
     // What slides has to end exactly under the chosen one.
     ...[...document.querySelectorAll('.slider')].filter(node => node.checkVisibility()).map(node => [node, node.parentNode.querySelector('[aria-checked=true], [aria-current]')]).filter(([node, chosen]) => { const here = node.getBoundingClientRect(), there = chosen.getBoundingClientRect(); return ['x', 'y', 'width', 'height'].some(side => Math.abs(here[side] - there[side]) > .6); }).map(([, chosen]) => `the mark is beside "${chosen.innerText || chosen.title}"`),
   ].filter(Boolean);
@@ -116,9 +118,11 @@ const wrong = page => page.evaluate(() => {
 
 export const pages = {
   name: 'every page fits any width',
-  people: () => [person(1, { name: 'A very long name that belongs to the first account', scoped: [['Opus', 44]] }), person(2, { team: true, tier: 'default_raven' }), person(3, { plan: null })],
+  // The first one runs low, so the popup offers the second one, with its long name.
+  people: () => [person(1, { name: 'A very long name that belongs to the first account', session: 88, scoped: [['Opus', 44]] }), person(2, { team: true, tier: 'default_raven' }), person(3, { plan: null })],
   async run(b) {
-    await saveAccounts(b, ['A label as long as a label may ever get.', 'Two', 'Free']);
+    const { ids } = await saveAccounts(b, ['A label as long as a label may ever get.', 'Another label that is rather long', 'Free']);
+    await asked(b, 'accounts.switch', { id: ids[0] });
     const page = await b.framed('dashboard.html');
     for (const [width, height] of [[1440, 900], [900, 700], [360, 740]]) {
       await page.size(width, height);
@@ -130,7 +134,8 @@ export const pages = {
     }
     // The side panel shows the same page as the popup, at any width.
     const panel = await b.framed('popup.html');
-    for (const width of [220, 320, 700]) {
+    await panel.sees('Switch to Another label');
+    for (const width of [220, 260, 320, 700]) {
       await panel.size(width, 640);
       for (const name of ['Accounts', 'Chat', 'Settings']) { await panel.press(name); assert.deepEqual(await wrong(panel), [], `${name} at ${width} px`); }
     }

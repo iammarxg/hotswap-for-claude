@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- The right side of the active account's card is no longer cut off when another account has a long name, or when the side panel is narrow.
+
+---
+
 ## [v2.0.1] - 2026-12-24
 
 ### Changed

@@ -25,7 +25,7 @@ main { overflow: hidden auto; overscroll-behavior: contain; }
 @media (forced-colors: active) { .tabs::before { forced-color-adjust: none; background: Highlight; } .tabs [aria-selected='true'] .icon { forced-color-adjust: none; color: HighlightText; } }
 
 /* ---- the account in use ---- */
-.current { display: grid; gap: .875rem; padding: .875rem 1rem; }
+.current { display: grid; grid-template-columns: minmax(0, 1fr); gap: .875rem; padding: .875rem 1rem; }
 .current .head { display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .current h1 { font-size: 1.0625rem; letter-spacing: -.02em; }
 .current .avatar { width: 2.5rem; height: 2.5rem; font-size: .8125rem; }
@@ -76,6 +76,7 @@ main { overflow: hidden auto; overscroll-behavior: contain; }
 @media (max-width: 21rem) {
   .tab { padding-inline: .75rem; }
   .limits { gap: .75rem; }
+  .details .line { grid-template-columns: minmax(0, 1fr) 4rem 2.25rem; }
   .listhead, .setting { flex-wrap: wrap; }
   .listhead h2, .setting > .grow { flex-basis: 100%; }
   .setting { row-gap: .375rem; padding-block: .5rem; }
