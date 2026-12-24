@@ -66,4 +66,4 @@ Preview decrypts and validates completely, stages a private clone in worker memo
 
 ## Compatibility evidence
 
-`tests/fixtures/releases/` holds one file made by the shipped code of each release from 1.0.0 to 2.0.0. `tests/backup.test.mjs` restores all of them, and also runs the readers of 1.3.1 and 1.3.2 from their tags on a file written by the current code. `tests/installed/backup.mjs` repeats the restores in installed browsers. A file of a new release is added after publication and never regenerated.
+`tests/fixtures/releases/` holds one file made by the shipped code of each release from 1.0.0 to 2.0.1. `tests/backup.test.mjs` restores all of them, and also runs the readers of 1.3.1 and 1.3.2 from their tags on a file written by the current code. `tests/installed/backup.mjs` repeats the restores in installed browsers. A file of a new release is added after publication and never regenerated.
