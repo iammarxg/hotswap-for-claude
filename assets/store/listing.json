@@ -1,0 +1,10 @@
+{
+  "summary": "Switch Claude accounts in one click, see every usage limit, find and export chats, and hand work off to another account.",
+  "pictures": [
+    { "file": "firefox/1_accounts.png", "caption": "All your Claude accounts, one click apart" },
+    { "file": "firefox/2_usage.png", "caption": "Limits, reset times and usage over time" },
+    { "file": "firefox/3_chats.png", "caption": "Find any chat in any account" },
+    { "file": "firefox/4_handoff.png", "caption": "Export a chat or hand it over" },
+    { "file": "firefox/5_personalize.png", "caption": "Themes and encrypted backups" }
+  ]
+}

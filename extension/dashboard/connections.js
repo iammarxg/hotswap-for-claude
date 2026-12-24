@@ -1,6 +1,7 @@
 // Services outside HotSwap: AI services that write handoffs, and channels that
 // carry alerts to a phone or a chat. Keys go to the worker once and never come
 // back to a page.
+import { wish } from '../background/consent.js';
 import { ALERT_KINDS, CHANNELS, channelOf, channelPattern, cleanChannel } from '../core/channels.js';
 import { ago, compact } from '../core/format.js';
 import { cleanBase, originPattern, providerOf, PROVIDERS, usable } from '../core/providers.js';
@@ -17,7 +18,7 @@ const outside = (label, href) => h('a', { href, target: '_blank', rel: 'noreferr
 
 // One dialog for every service. The browser only shows its permission question
 // right after a click, so that comes before anything that takes time.
-function setUp({ title, intro, name, fields, action, pattern, run }) {
+function setUp({ title, intro, name, kind, fields, action, pattern, run }) {
   return dialog(close => {
     const problem = h('p', { class: 'error-text', role: 'alert' }), button = h('button', { type: 'submit', class: 'primary' }, action);
     const inputs = fields.map(({ key, label, hint, link, suggest, secret, optional, ...props }, index) => {
@@ -30,7 +31,7 @@ function setUp({ title, intro, name, fields, action, pattern, run }) {
       text(problem, '');
       const values = Object.fromEntries(inputs.map(({ key, input }) => [key, input.value.trim()]));
       let asked;
-      try { asked = chrome.permissions.request({ origins: [pattern(values)] }); } catch (error) { text(problem, error.message); return; }
+      try { asked = chrome.permissions.request(wish(pattern(values), kind)); } catch (error) { text(problem, error.message); return; }
       busy(button, async () => {
         try {
           if (!await asked) throw new Error(`Without that permission, HotSwap cannot reach ${name}.`);
@@ -49,7 +50,7 @@ const loaded = new Map();
 async function addService(provider) {
   const { local, custom, name } = provider, address = values => cleanBase(custom || local ? values.base : provider.base);
   const result = await setUp({
-    title: custom ? 'Connect another service' : `Connect ${name}`, name: custom ? 'this address' : name, action: 'Connect',
+    title: custom ? 'Connect another service' : `Connect ${name}`, name: custom ? 'this address' : name, kind: 'chat', action: 'Connect',
     intro: [
       custom ? 'Any service or server that speaks the OpenAI format works, for example vLLM, LiteLLM or a company gateway.' : local ? `Start ${name} on this computer first. Chats you hand off then never leave it.` : `Your key is stored encrypted in this browser. A chat goes straight from here to ${name}, and only when you ask for a handoff.`,
       provider.id === 'claude' && 'HotSwap uses Claude Opus 5.6 unless you choose another model. Anthropic keeps requests to it for 30 days. If it declines a request, the API answers with another Claude model.',
@@ -133,7 +134,7 @@ const topic = () => `hotswap-${[...crypto.getRandomValues(new Uint8Array(20))].m
 
 async function addChannel(channel) {
   const added = await setUp({
-    title: `Send alerts to ${channel.id === 'webhook' ? 'a webhook' : channel.name}`, name: channel.name, action: 'Connect and send a test', intro: channel.intro,
+    title: `Send alerts to ${channel.id === 'webhook' ? 'a webhook' : channel.name}`, name: channel.name, kind: 'alert', action: 'Connect and send a test', intro: channel.intro,
     fields: [{ key: 'name', label: 'Name', placeholder: channel.name, maxLength: 40, optional: true, autofocus: false }, ...channel.fields.map(({ key, label, placeholder, optional, hint }, index) => ({ key, label, placeholder, optional, hint, autofocus: index === 0, secret: key === 'token', suggest: key === 'topic' && topic, link: index === 0 && channel.help && key !== 'topic' && { label: 'How to get it', href: channel.help } }))].sort((a, b) => (a.key === 'name') - (b.key === 'name')),
     pattern: values => channelPattern(channel.id, cleanChannel(channel.id, values)),
     run: ({ name, ...values }) => call('channels.add', { type: channel.id, name, values }),

@@ -1,20 +1,20 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "ok": true,
   "packages": [
     {
       "browser": "chrome",
-      "package": "hotswap-for-claude-chrome-v2.0.0.zip",
-      "bytes": 275406,
-      "sha256": "54c95d5414e76fc02efbafbf38127e802dfc3a3729f5ab95e3d20c88f7bdb961",
-      "packagedFiles": 95
+      "package": "hotswap-for-claude-chrome-v2.0.1.zip",
+      "bytes": 276170,
+      "sha256": "8ae9979f0fb23c54d83a71a62c24136add8ff2670632d2bff0a6b4b9bab7e686",
+      "packagedFiles": 96
     },
     {
       "browser": "firefox",
-      "package": "hotswap-for-claude-firefox-v2.0.0.zip",
-      "bytes": 275488,
-      "sha256": "11f4f9663fb2cdab90c51cde59766482feedd05fd55729eaad9384033f39cf69",
-      "packagedFiles": 95
+      "package": "hotswap-for-claude-firefox-v2.0.1.zip",
+      "bytes": 276297,
+      "sha256": "d1a3f5c1e8ee39c5510017920a09077acea1d68ddc8d2d38eedba2fadf708f45",
+      "packagedFiles": 96
     }
   ]
 }

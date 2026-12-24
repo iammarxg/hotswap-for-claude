@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [v2.0.1] - 2026-12-24
+
+### Changed
+- **Firefox asks before a chat or an account name leaves the browser.** When you connect an AI service or an alert service, Firefox now names the kind of data that goes there. You can take it back at any time under "Permissions and data" of the add-on, and it is given back when you disconnect the last service. If you connected one before, HotSwap asks at the next handoff.
+- New versions now go to the Chrome Web Store and Firefox Add-ons together with the release on GitHub. Each store still checks them first, so they can take some days to arrive.
+
+---
+
 ## [v2.0.0] - 2026-12-24
 
 HotSwap rebuilt from the ground up. Your accounts, settings, Gemini key and theme carry over by themselves, and backups made with any earlier version can still be restored.

@@ -3,6 +3,7 @@ import { buildAlert, channelError, channelPattern, publicLabel } from '../core/c
 import { resetAlerts, signInAlerts, usageAlerts, pruneSeen } from '../core/alerts.js';
 import { betterAccount, bestAccount } from '../core/accounts.js';
 import { roomOf } from '../core/limits.js';
+import { wish } from './consent.js';
 import { change, read, buildView } from './store.js';
 import { getSecret } from './vault.js';
 import { fail } from './serial.js';
@@ -24,7 +25,7 @@ export async function deliver(channel, alert) {
   const secret = await getSecret(`channel:${channel.id}`);
   if (!secret) throw fail('This connection has lost its settings. Set it up again.', 'secret');
   const config = JSON.parse(secret);
-  if (!await chrome.permissions.contains({ origins: [channelPattern(channel.type, config)] })) throw fail('HotSwap needs permission for this address again.', 'permission');
+  if (!await chrome.permissions.contains(wish(channelPattern(channel.type, config), 'alert'))) throw fail('HotSwap needs permission for this address again.', 'permission');
   const hide = value => typeof value === 'string' ? publicLabel(value) : value;
   const { url, init } = buildAlert(channel.type, config, { ...alert, title: hide(alert.title), body: hide(alert.body), account: hide(alert.account) });
   let response;

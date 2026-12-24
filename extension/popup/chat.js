@@ -1,4 +1,5 @@
 // Chat tab: export the open conversation, or hand it off to another account.
+import { wish } from '../background/consent.js';
 import { sortAccounts, canSwitchTo } from '../core/accounts.js';
 import { ago, percent, plural } from '../core/format.js';
 import { parseMarkdown, toNodes } from '../core/markdown.js';
@@ -86,7 +87,7 @@ function handoffPart(redo) {
   const stop = h('button', { type: 'button', onclick: () => call('handoff.stop').catch(oops) }, icon('stop'), 'Stop'), again = h('button', { type: 'button', onclick: () => call('handoff.clear').catch(oops) }, 'Start over');
   const allow = h('button', { type: 'button', class: 'primary', onclick: async () => {
     const connection = usable(state.connections).find(item => item.id === state.handoff?.connection?.id);
-    if (connection && await chrome.permissions.request({ origins: [originPattern(connection.base)] })) begin();
+    if (connection && await chrome.permissions.request(wish(originPattern(connection.base), 'chat'))) begin();
   } }, 'Allow access');
   const ready = h('div', { class: 'actions' }, move, copy, keep);
   const job = h('div', { class: 'panel block' }, h('div', { class: 'spread' }, h('div', { class: 'grow' }, heading, note), wait), output, problem, ready, h('div', { class: 'actions' }, allow, stop, again));

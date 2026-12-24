@@ -19,6 +19,8 @@ jobs:
   build-and-release:
     name: Package & Release (Chrome + Firefox)
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ env.VERSION }}
 
     steps:
       - name: Checkout Repository
@@ -108,3 +110,15 @@ jobs:
             RELEASE_NOTES.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  stores:
+    name: Browser stores
+    needs: build-and-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/stores.yml
+    with:
+      version: ${{ needs.build-and-release.outputs.version }}
+    secrets: inherit
+    permissions:
+      contents: read
+      id-token: write

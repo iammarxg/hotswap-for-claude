@@ -5,6 +5,7 @@ import { cleanBase, cleanConnection, generate, inputLimit, listModels, originPat
 import { offlineHandoff, toMarkdown, toPrompt } from '../core/transcript.js';
 import { summaryFileSection } from '../export/data.js';
 import { openPath, switchTo } from './accounts.js';
+import { wish } from './consent.js';
 import { currentTab, exportsJobs } from './exports.js';
 import { release } from './origins.js';
 import { fail } from './serial.js';
@@ -21,8 +22,9 @@ async function find(id) {
   return connection;
 }
 
-async function allowed(base) {
-  if (!await chrome.permissions.contains({ origins: [originPattern(base)] })) throw fail('HotSwap needs your permission to reach this service.', 'permission');
+// Asking for the list of models needs the address only, no chat goes along.
+async function allowed(base, { chat = true } = {}) {
+  if (!await chrome.permissions.contains(chat ? wish(originPattern(base), 'chat') : { origins: [originPattern(base)] })) throw fail('HotSwap needs your permission to reach this service.', 'permission');
 }
 
 // Local servers refuse requests that name an unknown origin.
@@ -76,7 +78,7 @@ const keyOf = connection => getSecret(secretOf(connection.id));
 
 export async function modelsOf({ id }) {
   const connection = await find(id);
-  await allowed(connection.base);
+  await allowed(connection.base, { chat: false });
   await openLocal(connection);
   return brief(await listModels({ provider: connection.provider, base: connection.base, key: await keyOf(connection) }));
 }

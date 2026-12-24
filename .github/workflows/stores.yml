@@ -1,0 +1,93 @@
+name: Browser stores
+
+# Hands a version that is already released on GitHub to the Chrome Web Store and
+# to Firefox Add-ons. release.yml starts it for every version tag. By hand, it
+# can repeat one store, for example after a rejected review.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version that is released on GitHub, for example 2.0.1
+        required: true
+      store:
+        description: Which store
+        type: choice
+        options: [both, chrome, firefox]
+        default: both
+      pictures:
+        description: Replace the pictures in the Firefox store too
+        type: boolean
+        default: false
+
+concurrency:
+  group: stores
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  chrome:
+    name: Chrome Web Store
+    if: inputs.store != 'firefox'
+    runs-on: ubuntu-latest
+    environment: stores
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # GitHub vouches for this job, so Google needs no stored key
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Get the released package
+        run: gh release download "v$VERSION" --dir release
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Hand it to the Chrome Web Store
+        run: node .github/scripts/stores.mjs chrome "$VERSION" release
+        env:
+          CWS_PUBLISHER: ${{ vars.CWS_PUBLISHER }}
+          CWS_ITEM: ${{ vars.CWS_ITEM }}
+          GOOGLE_PROVIDER: ${{ vars.GOOGLE_PROVIDER }}
+          GOOGLE_ACCOUNT: ${{ vars.GOOGLE_ACCOUNT }}
+
+  firefox:
+    name: Firefox Add-ons
+    if: inputs.store != 'chrome'
+    runs-on: ubuntu-latest
+    environment: stores
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Get the released package
+        run: gh release download "v$VERSION" --dir release
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: See whether the pictures are new
+        id: pictures
+        run: |
+          before=$(git describe --tags --abbrev=0 --match 'v*' "v$VERSION^" 2>/dev/null || true)
+          if [ "$ASKED" = true ] || { [ "$GITHUB_REF_TYPE" = tag ] && ! git diff --quiet "$before" "v$VERSION" -- assets/store/firefox; }; then echo "option=--pictures" >> "$GITHUB_OUTPUT"; fi
+        env:
+          ASKED: ${{ inputs.pictures }}
+      - name: Hand it to Firefox Add-ons
+        run: node .github/scripts/stores.mjs firefox "$VERSION" release ${{ steps.pictures.outputs.option }}
+        env:
+          AMO_ISSUER: ${{ secrets.AMO_ISSUER }}
+          AMO_SECRET: ${{ secrets.AMO_SECRET }}

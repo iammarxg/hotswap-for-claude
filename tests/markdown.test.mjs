@@ -30,9 +30,11 @@ test('Markdown: nothing in a chat can become markup or a dangerous link', () => 
 });
 
 test('Markdown: large and odd input stays fast', () => {
-  const started = performance.now();
+  // Computing time, not the clock: other programs may keep the computer busy.
+  const started = process.cpuUsage();
   for (const text of ['*'.repeat(50000), '['.repeat(20000), '`'.repeat(20001), '> '.repeat(5000) + 'x', '- '.repeat(5000), '| a '.repeat(5000), 'word '.repeat(200000), '**a'.repeat(20000)]) html(text);
-  assert.ok(performance.now() - started < 4000, `took ${Math.round(performance.now() - started)} ms`);
+  const { user } = process.cpuUsage(started);
+  assert.ok(user < 4e6, `took ${Math.round(user / 1000)} ms`);
 });
 
 test('every format says when something is missing', () => {

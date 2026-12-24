@@ -11,8 +11,8 @@ HotSwap is a Manifest V3 browser extension for Claude account switching, usage m
 
 ## Current development state
 
-- Version **2.0.0** is a rewrite of 1.3.2: new structure, design, dashboard, AI services, alerts and export formats. Data and backups of every 1.x version carry over. It was published on GitHub on December 24, 2026. [Release validation](docs/security/release-validation-v2.0.0.md) records what was tested and what was not.
-- Browser-store submission and the website are separate steps with their own authorization; the stores may still offer an older version.
+- Version **2.0.0** (now 2.0.1) is a rewrite of 1.3.2: new structure, design, dashboard, AI services, alerts and export formats. Data and backups of every 1.x version carry over. It was published on GitHub on December 24, 2026. [Release validation](docs/security/release-validation-v2.0.0.md) records what was tested and what was not.
+- A pushed `v*` tag publishes on GitHub **and** hands the version to the Chrome Web Store and Firefox Add-ons. The stores review it, so they may still offer an older version. The website is a separate step with its own authorization.
 - For export changes, read [the export development notes](docs/export-development.md), which own the observed Claude routes and the completeness rules.
 - Fleet summary and account color tags were removed in 1.3.0; the "Midnight" and "Claude" themes of 1.x became the theme and colors settings.
 
@@ -27,6 +27,7 @@ HotSwap is a Manifest V3 browser extension for Claude account switching, usage m
 - Build UI with the safe DOM helper (`ui/dom.js`); no HTML from text and no inline scripts.
 - New backups use format v2. Keep exact v1 password/AAD semantics, reading of unencrypted files, the validated preview and the one-use confirmation before the single write. Every release's own backup must stay restorable (`tests/fixtures/releases/`). The format specification owns parameters and limits.
 - Keys of AI services and addresses for alerts stay in the encrypted vault, which only the worker opens. Keep keys, cookies, backup passwords and raw credential-bearing errors out of messages, logs and fixtures.
+- Every address and, in Firefox, every kind of data a service gets is asked for through `background/consent.js` when a person connects it.
 - Handoffs send the selected chat to the AI service the person chose, and only when they press the button. Exports are unencrypted. Backups, exports and handoffs have different privacy boundaries; say so in the UI.
 - Leave native downloads alone. Bind export operations to the registered export tab and source tab, and report anything that is missing.
 - Pages start fast because they load little: keep the `modulepreload` lists exact (`npm run check`) and load other views on demand.

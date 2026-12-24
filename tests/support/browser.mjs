@@ -129,13 +129,14 @@ export function installBrowser({ people = [], signedIn = null, stored = {}, fire
 
   let nextDownload = 1;
   const chrome = {
-    runtime: { id, getURL: path => root + path, getManifest: () => ({ version: '2.0.0' }), onMessage: events.message, onInstalled: events.installed, onStartup: events.startup, getPlatformInfo: async () => ({ os: 'win', arch: 'x86-64' }) },
+    runtime: { id, getURL: path => root + path, getManifest: () => ({ version: '2.0.0', ...(firefox ? { browser_specific_settings: { gecko: { data_collection_permissions: { required: ['none'], optional: ['websiteContent', 'personalCommunications', 'personallyIdentifyingInfo'] } } } } : {}) }), onMessage: events.message, onInstalled: events.installed, onStartup: events.startup, getPlatformInfo: async () => ({ os: 'win', arch: 'x86-64' }) },
     storage: { local, session, onChanged: events.storage },
     cookies, tabs, windows: { update: async () => {} },
     action: { setBadgeText: async ({ text }) => { browser.badge.text = text; }, setBadgeBackgroundColor: async ({ color }) => { browser.badge.color = color; }, setBadgeTextColor: async () => {}, setTitle: async ({ title }) => { browser.badge.title = title; } },
     alarms: { onAlarm: events.alarm, get: async name => browser.alarms.get(name), getAll: async () => [...browser.alarms.values()], clear: async name => browser.alarms.delete(name), create: async (name, options) => { browser.alarms.set(name, { name, scheduledTime: options.when ?? Date.now() + (options.delayInMinutes ?? options.periodInMinutes) * 60000, periodInMinutes: options.periodInMinutes }); } },
     notifications: { onClicked: events.notificationClick, ...(firefox ? {} : { onButtonClicked: events.notificationButton }), create: async (name, options) => { browser.notifications.set(name, options); return name; }, clear: async name => browser.notifications.delete(name) },
-    permissions: { remove: async ({ origins }) => { origins.forEach(origin => browser.granted.delete(origin)); return true; }, contains: async ({ origins }) => origins.every(origin => browser.granted.has(origin) || /^https:\/\/((\*\.)?claude\.ai|generativelanguage\.googleapis\.com)\/\*$/.test(origin)) },
+    // Chromium refuses a question about kinds of data, Firefox knows them.
+    permissions: { remove: async ({ origins = [], data_collection = [], ...odd }) => { if (Object.keys(odd).length || (data_collection.length && !firefox)) throw new TypeError('Unexpected property'); for (const item of [...origins, ...data_collection]) browser.granted.delete(item); return true; }, contains: async ({ origins = [], data_collection = [] }) => { if (data_collection.length && !firefox) throw new TypeError('Unexpected property'); return data_collection.every(kind => browser.granted.has(kind)) && origins.every(origin => browser.granted.has(origin) || /^https:\/\/((\*\.)?claude\.ai|generativelanguage\.googleapis\.com)\/\*$/.test(origin)); } },
     contextMenus: { onClicked: events.menu, removeAll: async () => { browser.menus = []; }, create: item => { browser.menus.push(item); } },
     omnibox: { onInputChanged: events.omniboxInput, onInputEntered: events.omniboxEnter, setDefaultSuggestion: ({ description }) => { browser.omnibox = description; } },
     commands: { onCommand: events.command },

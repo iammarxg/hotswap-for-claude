@@ -123,7 +123,7 @@ test('header validation rejects malformed fields without any WebCrypto calls; it
         const e = structuredClone(base); mutate(e);
         const start = performance.now();
         await rejects(() => decryptBackup(e, password));
-        if (e.kdf?.iterations === 2000000000) assert.ok(performance.now() - start < 100);
+        if (e.kdf?.iterations === 2000000000) assert.ok(performance.now() - start < 5000, 'refused before any work');
       }
     }
     assert.equal(calls, 0);

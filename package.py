@@ -42,7 +42,9 @@ def firefox_manifest(source):
         'default_icon': source['action']['default_icon'], 'open_at_install': False,
     }
     manifest['browser_specific_settings'] = {'gecko': {
-        'id': FIREFOX_ID, 'strict_min_version': '142.0', 'data_collection_permissions': {'required': ['none']},
+        'id': FIREFOX_ID, 'strict_min_version': '142.0',
+        # Nothing leaves the browser by itself. background/consent.js asks for these when a person connects a service.
+        'data_collection_permissions': {'required': ['none'], 'optional': ['websiteContent', 'personalCommunications', 'personallyIdentifyingInfo']},
     }}
     return manifest
 

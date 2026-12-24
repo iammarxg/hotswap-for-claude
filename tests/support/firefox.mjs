@@ -39,7 +39,8 @@ export async function startFirefox(people, { extension, binary = process.env.FIR
     const from = message.params.stackTrace?.callFrames?.[0]?.url || '';
     if (from.startsWith(root)) problems.push(`${from}: ${message.params.text}`);
   };
-  const { capabilities } = await command('session.new', { capabilities: { alwaysMatch: { acceptInsecureCerts: true } } });
+  // Now and then Firefox comes up and never answers. Nothing of it may stay behind.
+  const { capabilities } = await command('session.new', { capabilities: { alwaysMatch: { acceptInsecureCerts: true } } }, 25000).catch(async error => { child.kill(); await gone; await site.close(); await discard(profile); throw Object.assign(error, { started: false }); });
   await command('session.subscribe', { events: ['log.entryAdded'] });
   await command('webExtension.install', { extensionData: { type: 'path', path: copy.extension } });
 

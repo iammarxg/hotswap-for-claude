@@ -19,8 +19,8 @@ const reader = (payload, { unchanged = true } = {}) => async ({ args: [options] 
   return { snapshot: { source: 'api', orgId: ann.org, length: text.length }, textChunk: { offset: 0, text }, textAck: { acknowledged: true }, verify: { unchanged }, release: { released: true } }[options?.action] || {};
 };
 
-async function start(options = {}) {
-  const browser = await startWorker({ people: [ann, ben], signedIn: ann, saved: [ann, ben], active: 'saved-1' });
+async function start({ firefox = false, ...options } = {}) {
+  const browser = await startWorker({ people: [ann, ben], signedIn: ann, saved: [ann, ben], active: 'saved-1', firefox });
   browser.addTab(`https://claude.ai/chat/${CHAT}`, { active: true });
   browser.run = reader(options.payload || conversation(), options);
   browser.granted.add('https://api.openai.com/*');
@@ -47,6 +47,27 @@ test('connecting checks the permission and the key first, and stores the key out
   assert.deepEqual([browser.local.connections, browser.local.settings.handoffConnection], [[], null]);
   assert.equal(await (await browser.load('background/vault.js')).hasSecret(`connection:${connection.id}`), false);
   assert.equal(browser.granted.has('https://api.openai.com/*'), false, 'the permission goes with the last connection that needs it');
+});
+
+test('Firefox has to allow the kind of data too, for as long as a service is connected', async () => {
+  const browser = await start({ firefox: true }), own = { url: dashboard.url.replace('chrome-extension', 'moz-extension'), tab: dashboard.tab };
+  browser.api = async () => models.clone();
+  const connect = provider => browser.ask('ai.connect', { provider, key: SECRET }, own);
+  assert.equal((await connect('openai')).code, 'permission', 'the address alone is not enough');
+  for (const kind of ['websiteContent', 'personalCommunications']) browser.granted.add(kind);
+  browser.granted.add('https://openrouter.ai/*');
+  const [first, second] = [(await ok(connect('openai'))).connection, (await ok(connect('openrouter'))).connection];
+  await ok(browser.ask('ai.disconnect', { id: first.id }, own));
+  assert.deepEqual([...browser.granted].sort(), ['https://openrouter.ai/*', 'personalCommunications', 'websiteContent']);
+  // Somebody takes the permission back in the settings of Firefox.
+  browser.granted.delete('websiteContent');
+  browser.api = async () => { throw new Error('nothing may be sent'); };
+  await ok(browser.ask('handoff.start', { preset: 'full', connection: second.id, includeFiles: false }, own));
+  await until(() => browser.session.handoff?.status === 'error');
+  assert.equal(browser.session.handoff.code, 'permission');
+  browser.granted.add('websiteContent');
+  await ok(browser.ask('ai.disconnect', { id: second.id }, own));
+  assert.deepEqual([...browser.granted], [], 'the last one takes everything along');
 });
 
 test('a handoff streams into session storage, treats the chat as data and remembers the choice', async () => {

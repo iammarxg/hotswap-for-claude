@@ -50,9 +50,12 @@ export const local = {
   name: 'written by a server on this computer',
   people,
   options: () => ({ access: ['http://127.0.0.1/*'] }),
-  async run(b, { people: list }) {
+  async run(b, { people: list, kind }) {
     const model = await startModel();
+    // Firefox keeps a list of the kinds of data an extension may send.
+    const may = async kinds => { if (kind === 'firefox') assert.deepEqual((await b.run(async () => (await chrome.permissions.getAll()).data_collection)).filter(item => item !== 'none').sort(), kinds); };
     try {
+      await may([]);
       const page = await b.page(`${b.root}dashboard.html#connections`);
       await page.press('Another server');
       await page.fill('Name', 'My server');
@@ -60,6 +63,7 @@ export const local = {
       await page.fill('API key', KEY);
       await page.tap('Connect');
       await page.sees('My server is connected and uses tiny-chat');
+      await may(['personalCommunications', 'websiteContent']);
       assert.ok(!JSON.stringify(await b.run(() => chrome.storage.local.get(null))).includes(KEY), 'the key is only in the vault');
       const { tab } = await openChat(b, list);
       let popup = await start(b);
@@ -85,6 +89,9 @@ export const local = {
       assert.deepEqual([call.headers.authorization, call.headers.cookie, call.headers.origin], [`Bearer ${KEY}`, undefined, undefined], 'only the key goes along');
       assert.deepEqual(sent(b), []);
       await popup.close();
+      const { connections: [{ id }] } = await b.storage(['connections']);
+      await asked(b, 'ai.disconnect', { id });
+      await may([]);
     } finally { await model.close(); }
   },
 };
@@ -92,7 +99,7 @@ export const local = {
 export const gemini = {
   name: 'written by Gemini',
   people,
-  async run(b, { people: list }) {
+  async run(b, { people: list, kind }) {
     const host = 'generativelanguage.googleapis.com';
     b.site.others.set(host, ({ path }) => /\/models\?|\/models$/.test(path)
       ? { json: { models: [{ name: 'models/gemini-3.5-flash-lite', displayName: 'Gemini 3.5 Flash-Lite', supportedGenerationMethods: ['generateContent'], inputTokenLimit: 1048576, outputTokenLimit: 65536 }] } }
@@ -102,9 +109,23 @@ export const gemini = {
     await page.fill('API key', KEY);
     await page.tap('Connect');
     await page.sees('is connected and uses gemini-3.5-flash-lite');
-    await openChat(b, list);
+    const { tab } = await openChat(b, list);
+    // Firefox: somebody took the permission back, or connected before 2.0.1 asked for it.
+    if (kind === 'firefox') await b.run(() => chrome.permissions.remove({ data_collection: ['websiteContent', 'personalCommunications'] }));
     const popup = await start(b);
     await popup.press('Write it');
+    if (kind === 'firefox') {
+      await popup.sees('HotSwap needs your permission to reach this service.');
+      assert.ok(!b.site.outside.some(call => call.host === host && call.method === 'POST'), 'no chat went out');
+      // Firefox only asks after a real click, and a test can only give one to a page in a tab.
+      const page = await b.page(`${b.root}popup.html`);
+      await page.tap('Allow access');
+      await until(() => b.run(() => chrome.permissions.contains({ data_collection: ['websiteContent', 'personalCommunications'] })), 'Firefox has the permission');
+      await page.close();
+      await tab.front();
+      await popup.press('Start over');
+      await popup.press('Write it');
+    }
     await popup.sees('Handoff from Gemini.');
     await popup.close();
     const calls = b.site.outside.filter(call => call.host === host);

@@ -40,7 +40,9 @@ async function once(kind, item) {
   let browser, own, error = null, problems = [];
   try {
     own = await item.options?.({ kind, target, built });
-    browser = await start(people, { binary: file, extension: path.join(built, target), ...own });
+    const begin = () => start(people, { binary: file, extension: path.join(built, target), ...own });
+    // A browser that does not come up says nothing about HotSwap: once more.
+    browser = await begin().catch(problem => { if (problem.started !== false) throw problem; console.log(`again ${kind.padEnd(8)}  ${item.name}: the browser did not start`); return begin(); });
     versions[kind] = browser.name.replace(/^Chromium/, kind === 'brave' ? 'Brave, Chromium' : 'Chromium');
     await limit(item.run(browser, { people, kind, built, target }), item.ms || 60000);
     assert.deepEqual(browser.problems, [], 'no page and no worker reports a problem');

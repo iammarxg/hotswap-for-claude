@@ -64,7 +64,7 @@ If something in a chat could not be read, HotSwap says so, adds `INCOMPLETE` to 
 
 Accounts and settings stay in your browser. There is no analytics, no tracking and no server of ours. HotSwap talks to Claude, and to the services you connect yourself:
 
-- **AI services** receive the chat you hand off, and nothing before you press the button.
+- **AI services** receive the chat you hand off, and nothing before you press the button. Firefox also asks you when you connect one.
 - **Alert services** receive the text of an alert: the name you gave the account and what happened. If that name is an e-mail address, it is shortened.
 - **Keys and addresses** of these services are encrypted with a key that never leaves the browser.
 

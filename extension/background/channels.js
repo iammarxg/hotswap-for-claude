@@ -1,5 +1,6 @@
 // Alert channels: the list is ordinary data, their addresses are secrets.
 import { ALERT_KINDS, channelOf, channelPattern, cleanChannel } from '../core/channels.js';
+import { wish } from './consent.js';
 import { deliver } from './notify.js';
 import { channelOrigin, release } from './origins.js';
 import { fail } from './serial.js';
@@ -12,7 +13,7 @@ const hello = { kind: 'test', title: 'HotSwap is connected', body: 'Alerts about
 export async function addChannel({ type, values, name, kinds }) {
   const config = cleanChannel(type, values);
   if ((await read('channels')).channels.length >= 10) throw fail('Ten alert channels are the maximum.', 'full');
-  if (!await chrome.permissions.contains({ origins: [channelPattern(type, config)] })) throw fail('HotSwap needs your permission to send to this address.', 'permission');
+  if (!await chrome.permissions.contains(wish(channelPattern(type, config), 'alert'))) throw fail('HotSwap needs your permission to send to this address.', 'permission');
   const channel = { id: crypto.randomUUID(), type, name: String(name || '').trim().slice(0, 40) || channelOf(type).name, kinds: kindsOf(kinds), error: null, createdAt: Date.now() };
   await setSecret(`channel:${channel.id}`, JSON.stringify(config));
   // Saved only when a first message has really arrived.

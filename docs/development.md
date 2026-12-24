@@ -39,7 +39,7 @@ The ignored `src/` tree is historical private source, not a build input. Private
 
 **Exports.** See [export development](export-development.md) before changing readers, file routes, chunk transfer or completeness rules.
 
-**AI services and alerts.** `core/providers.js` and `core/channels.js` describe them; adding one is usually one entry. The worker asks for access to a service's address when it is connected and gives it back when it is disconnected. Chat text is passed as data with a fixed instruction not to follow what it says.
+**AI services and alerts.** `core/providers.js` and `core/channels.js` describe them; adding one is usually one entry. Access to a service's address is asked for when it is connected and given back when it is disconnected. In Firefox the same question names the kind of data: `background/consent.js` holds the kinds, `package.py` declares them as optional in the Firefox manifest, and nothing is sent without them. Chat text is passed as data with a fixed instruction not to follow what it says.
 
 Functions passed to `chrome.scripting.executeScript` are serialized, so they must work without imports or outer variables.
 
@@ -81,8 +81,20 @@ Load `dist/chrome/` in `chrome://extensions` or `brave://extensions`, and `dist/
 1. Set the version in `extension/manifest.json` and describe it in `CHANGELOG.md` under `## [vX.Y.Z] - date`.
 2. Run the checks above, then `python package.py`, `python tests/release_policy.py`, and `python tests/release_policy.py --audit`. The policy keeps private source, scripts, live exports and maintainer notes out of the public repository.
 3. `python tests/release-packages.py` compares the packages with the source, the notes and, in a maintainer checkout, the store kits.
-4. With authorization for this release, publish without force and never move a tag.
+4. With authorization for this release, publish without force and never move a tag. **A version tag now also hands the version to both browser stores.**
 
-The workflow runs on pushes to `main`, on `v*` tags and by hand. It checks the policy and the syntax, runs the unit tests and builds. Only a tag that matches the manifest version publishes a release, with five attachments: three ZIPs, `CHANGELOG.md` and `RELEASE_NOTES.md`. Browser tests are not part of it.
+`release.yml` runs on pushes to `main`, on `v*` tags and by hand. It checks the policy and the syntax, runs the unit tests and builds. Only a tag that matches the manifest version publishes a release, with five attachments: three ZIPs, `CHANGELOG.md` and `RELEASE_NOTES.md`. Browser tests are not part of it.
+
+After the release exists, `stores.yml` hands exactly those ZIPs to the stores with `.github/scripts/stores.mjs`. It can also be started by hand for one store and can safely run twice.
+
+| | Chrome Web Store | Firefox Add-ons |
+| --- | --- | --- |
+| Package and request for review | automatic | automatic |
+| Release notes | the store has none | automatic, everything since the version in the store |
+| Text and pictures | by hand in the developer dashboard, Google has no interface for them | automatic from `assets/store/` when they changed |
+| Reasons for new permissions | by hand, before the tag; without them Google refuses the version | `assets/store/reviewers.md` |
+| Access | a Google service account that only jobs of this repository in the environment `stores` can use; no key exists | an API key in the secrets of the environment `stores` |
+
+The environment allows only `v*` tags and `main`. `tests/stores.test.mjs` runs the script against pretend stores.
 
 Update this guide when prerequisites, file policy, runtime ownership or the build change, and the backup specification when its protocol changes.
