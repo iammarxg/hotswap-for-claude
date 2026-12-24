@@ -85,7 +85,7 @@ Load `dist/chrome/` in `chrome://extensions` or `brave://extensions`, and `dist/
 
 `release.yml` runs on pushes to `main`, on `v*` tags and by hand. It checks the policy and the syntax, runs the unit tests and builds. Only a tag that matches the manifest version publishes a release, with five attachments: three ZIPs, `CHANGELOG.md` and `RELEASE_NOTES.md`. Browser tests are not part of it.
 
-After the release exists, `stores.yml` hands exactly those ZIPs to the stores with `.github/scripts/stores.mjs`. It can also be started by hand for one store and can safely run twice.
+After the release exists, `stores.yml` hands exactly those ZIPs to the stores with `.github/stores.mjs`. It can also be started by hand for one store and can safely run twice.
 
 | | Chrome Web Store | Firefox Add-ons |
 | --- | --- | --- |

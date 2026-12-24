@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chrome, firefox, googleToken, mozillaToken, newer, notesSince, readListing } from '../.github/scripts/stores.mjs';
+import { chrome, firefox, googleToken, mozillaToken, newer, notesSince, readListing } from '../.github/stores.mjs';
 
 const SECRET = 'synthetic-store-secret', TOKEN = 'synthetic-google-token';
 const CHANGELOG = '# Changelog\r\n\r\n---\r\n\r\n## [v2.0.1] - 2026-12-24\r\n\r\n### Fixed\r\n- **Firefox** asks first, see [the guide](https://example.com/x) and `code`.\r\n\r\n---\r\n\r\n## [v2.0.0] - 2026-12-24\r\n\r\nRebuilt.\r\n\r\n## [v1.3.2] - 2026-10-24\r\n\r\n- Old news\r\n';

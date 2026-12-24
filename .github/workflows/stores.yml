@@ -53,7 +53,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Hand it to the Chrome Web Store
-        run: node .github/scripts/stores.mjs chrome "$VERSION" release
+        run: node .github/stores.mjs chrome "$VERSION" release
         env:
           CWS_PUBLISHER: ${{ vars.CWS_PUBLISHER }}
           CWS_ITEM: ${{ vars.CWS_ITEM }}
@@ -87,7 +87,7 @@ jobs:
         env:
           ASKED: ${{ inputs.pictures }}
       - name: Hand it to Firefox Add-ons
-        run: node .github/scripts/stores.mjs firefox "$VERSION" release ${{ steps.pictures.outputs.option }}
+        run: node .github/stores.mjs firefox "$VERSION" release ${{ steps.pictures.outputs.option }}
         env:
           AMO_ISSUER: ${{ secrets.AMO_ISSUER }}
           AMO_SECRET: ${{ secrets.AMO_SECRET }}

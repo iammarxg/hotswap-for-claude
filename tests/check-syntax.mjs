@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile), problems = [];
 const list = async folder => (await readdir(folder, { recursive: true, withFileTypes: true })).filter(item => item.isFile()).map(item => path.posix.join(item.parentPath.replaceAll('\\', '/'), item.name));
-const files = [...await list('extension'), ...await list('tests'), ...await list('.github/scripts')], scripts = files.filter(file => /\.[cm]?js$/.test(file)), known = new Set(files);
+const files = [...await list('extension'), ...await list('tests'), ...await list('.github')], scripts = files.filter(file => /\.[cm]?js$/.test(file)), known = new Set(files);
 
 const queue = [...scripts];
 await Promise.all(Array.from({ length: Math.max(2, os.availableParallelism() - 2) }, async () => {
