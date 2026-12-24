@@ -1,0 +1,17 @@
+{
+  "kind": "hotswap-for-claude-encrypted-backup",
+  "version": 2,
+  "kdf": {
+    "name": "PBKDF2",
+    "hash": "SHA-256",
+    "iterations": 600000,
+    "salt": "plHQMLr0pQ1DiWsQWEMmpg=="
+  },
+  "cipher": {
+    "name": "AES-GCM",
+    "keyLength": 256,
+    "iv": "jJGB6kNURvA7SGeC",
+    "tagLength": 128
+  },
+  "ciphertext": "lRilqJNHDP3YdsjAoKyyG6ALGbh8kmKPRj4U54swhJBSzQOPdNJZaQlMLSh7PCHauNparWrUuzOuoz//UpjhkJ/7HEE4VGwvxjJcQnheQg4Iwf4ofWigt/k6oQ4l8jMonNdiRmqcVePxJXt0Mhz9tAHA96CKWM81yrN2Qw50QDSpjE5t4fLSBzSjy6P3jMvc+3wLFJnCM7l8sl1AqHJ6ye9rAsn6kc3ZE8wpExxumPEkHnLVS0TxgTIWLBxhYyEugZi0gDHC0lchJ2/B1qkHRQme4plpBSXfIO2qmq7YbK9/kxyrenogqGVTswAO3aiIH4/TOLrTa9ohU/GxShZ3A781+At2n11xUcXcEC0GrWSM+u3548FwT+E5Mgy1Ms762skHjlKhc1jzljkcLNTGuPXTUTqLsLv1/8yDgTlVQok1ZKRxOkIopFyqS7L0gmLVAPryjRRvuO5NwG4qIHjCNL+F95mP1ojI69tcx+bcjzpl+TOsklpi0pjB6Yw0GHJbNQtstE7Kee/6ADY98kkwmbUlkKLLueNeb52DuuCqYAUJV66x/b01P1jEijsmKzSZxU9nPtsLbr6K37qYJC/Xvt4TAp81RqZE8BmCxdXZdi12pNpOUrOmONiNY01sYyomBUe5zwU7joLaHIlxgpDpwoOJ2eIEEio44q5Vjruz4loejMak6sQQwVAeYxOAIUiNAfEqIn7anTpLeQSe9ZxhX3J0yugZHf8yVrEMVaTtchKVRm5VR0y397B8hDDXKuQ8ZxWUwxVAtsBDtvFuFys+PAtUxM5ngsvCT0ZFN9CHkJFEGr6K4XvEKhq0mrreOgd2XPCZttAMkh0uZGueZHflKS/zULVdghQmZ/TQLzgwiX2iHQYBhV7yWVm4Wizk4MK30di9YSCtSHb6HzGNqYcn9+A+ClBIYVt9g39plY8MFxRvs+gLqtWan75LKPRz99Q07RDS0w=="
+}

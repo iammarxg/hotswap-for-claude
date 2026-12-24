@@ -11,7 +11,7 @@ HotSwap is a Manifest V3 browser extension for Claude account switching, usage m
 
 ## Current development state
 
-- Version **2.0.0** is a rewrite of 1.3.2: new structure, design, dashboard, AI services, alerts and export formats. Data and backups of every 1.x version carry over. [Release validation](docs/security/release-validation-v2.0.0.md) records what was tested and what was not.
+- Version **2.0.0** is a rewrite of 1.3.2: new structure, design, dashboard, AI services, alerts and export formats. Data and backups of every 1.x version carry over. It was published on GitHub on December 24, 2026. [Release validation](docs/security/release-validation-v2.0.0.md) records what was tested and what was not.
 - Browser-store submission and the website are separate steps with their own authorization; the stores may still offer an older version.
 - For export changes, read [the export development notes](docs/export-development.md), which own the observed Claude routes and the completeness rules.
 - Fleet summary and account color tags were removed in 1.3.0; the "Midnight" and "Claude" themes of 1.x became the theme and colors settings.

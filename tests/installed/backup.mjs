@@ -97,13 +97,13 @@ export const older = {
   ...nobody,
   async run(b) {
     const popup = await settings(b), names = (await readdir(path.join(ROOT, 'tests/fixtures/releases'))).filter(name => name.endsWith('.json'));
-    assert.equal(names.length, 11);
+    assert.equal(names.length, 12);
     const files = [
       ...await Promise.all(names.map(async name => [name, await fixture(`releases/${name}`), 'Throwaway test passphrase 2026!'])),
       ...await Promise.all(['v1-ascii.json', 'v1-spaces.json', 'v1-unicode-nfd.json'].map(async name => { const { envelope, password } = await fixture(name); return [name, envelope, password]; })),
     ];
     const locked = files.filter(([, content]) => content.kind === ENCRYPTED_BACKUP_KIND).length;
-    assert.deepEqual([locked, files.length - locked], [6, 8], 'files were not encrypted before 1.3.0');
+    assert.deepEqual([locked, files.length - locked], [7, 8], 'files were not encrypted before 1.3.0');
     const empty = [];
     for (const [name, content, password] of files) {
       const encrypted = content.kind === ENCRYPTED_BACKUP_KIND;

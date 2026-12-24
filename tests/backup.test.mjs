@@ -223,7 +223,7 @@ test('accounts that are already saved are recognised by their sign-in, in the fi
 
 test('backups made by every published release restore, whatever they carried along', async () => {
   const folder = new URL('fixtures/releases/', import.meta.url), names = (await readdir(folder)).sort();
-  assert.deepEqual(names, ['1.0.0', '1.0.1', '1.1.0', '1.1.1', '1.1.2', '1.2.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2'].map(version => `v${version}.json`));
+  assert.deepEqual(names, ['1.0.0', '1.0.1', '1.1.0', '1.1.1', '1.1.2', '1.2.0', '1.2.1', '1.2.2', '1.3.0', '1.3.1', '1.3.2', '2.0.0'].map(version => `v${version}.json`));
   await Promise.all(names.map(async name => {
     const file = JSON.parse(await readFile(new URL(name, folder), 'utf8')), store = vaultOf(), restore = createBackupRestore({ addProfiles: store.addProfiles });
     const preview = await restore.preview(file, password);

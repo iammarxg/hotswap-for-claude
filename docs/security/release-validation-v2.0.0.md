@@ -33,3 +33,14 @@ The browser cases use a pretend claude.ai with made-up accounts. They cover savi
 - Safari, mobile browsers, and Chromium older than 159 or Firefox older than 162, although the manifest allows Chromium 116 and Firefox 142.
 
 Opening the popup takes about 40 ms on the test computer, similar to 1.3.2 (about 33 ms). It is no faster, but nothing moves while it opens.
+
+## Published
+
+[HotSwap for Claude v2.0.0](https://github.com/iammarxg/hotswap-for-claude/releases/tag/v2.0.0) went out on December 24, 2026. The annotated tag points to commit `ff0710695c8edd053e3de52282234f5446ab9de4`. The [run on main](https://github.com/iammarxg/hotswap-for-claude/actions/runs/51482408812) and the [run of the tag](https://github.com/iammarxg/hotswap-for-claude/actions/runs/51482588772) both passed, for the first time with the script check and all unit tests on the release server.
+
+The five files were downloaded again. They match GitHub's SHA-256 values. All 95 files in the Chrome and Firefox packages are the same as in the tag and in the packages that were tested; only the compression differs. The default ZIP is the Chrome ZIP, and the changelog is the one in the tag.
+
+- Chrome and default: `e7b32b88336e1c7e0437a0b2b3bb9603f060f23fb4a3443a7da0e2cfa303f37f`
+- Firefox: `187ef4e1e44714e6c1664b0fa66236ac18d31fff7b83870f0624b40fd1141891`
+
+Afterwards the code in the published Chrome package wrote `tests/fixtures/releases/v2.0.0.json`, so every later version is tested with a backup of this one. The browser stores and the website were not part of this publication.
