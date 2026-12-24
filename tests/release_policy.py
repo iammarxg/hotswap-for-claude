@@ -5,7 +5,7 @@ import sys
 import unittest
 
 PUBLIC_FILES = {'.gitattributes', '.gitignore', 'AGENTS.md', 'CHANGELOG.md', 'CLAUDE.md',
-                'LICENSE', 'README.md', 'package.py', 'package.json',
+                'LICENSE', 'PRIVACY.md', 'README.md', 'package.py', 'package.json',
                 'docs/development.md', 'docs/export-development.md'}
 PUBLIC_DIRS = {'.github', 'assets', 'extension', 'tests'}
 

@@ -70,7 +70,7 @@ Accounts and settings stay in your browser. There is no analytics, no tracking a
 
 Exported chats are ordinary, unencrypted files. Backups contain logins, so keep the file and its password safe. Encryption on your computer does not protect against someone who controls your browser profile or device. The [threat model](docs/security/threat-model.md) explains the details.
 
-[Privacy & Data](https://hotswap.jeddah.dev/privacy)
+[Privacy in full](PRIVACY.md), also on the [website](https://hotswap.jeddah.dev/privacy)
 
 ## Updating from 1.x
 
